@@ -21,7 +21,7 @@ export const dashboardRepository = {
     })
   },
 
-  findCohortesByScope(cohorteIds?: number[]) {
+  findCohortesByScope(cohorteIds?: number[], aulaIds?: number[]) {
     return prisma.cohorte.findMany({
       where: cohorteIds ? { id: { in: cohorteIds } } : undefined,
       select: {
@@ -35,10 +35,9 @@ export const dashboardRepository = {
             codigo: true,
           },
         },
-        _count: {
-          select: {
-            aulas: true,
-          },
+        aulas: {
+          where: aulaIds ? { id: { in: aulaIds } } : undefined,
+          select: { id: true, instituto: { select: { id: true, nombre: true } } },
         },
       },
       orderBy: [{ anio: 'desc' }, { id: 'desc' }],
@@ -58,6 +57,7 @@ export const dashboardRepository = {
               aulaId: { in: args.aulaIds },
             },
       select: {
+        aulaId: true,
         cursanteId: true,
         estado: true,
         aula: {
@@ -86,6 +86,7 @@ export const dashboardRepository = {
             },
       select: {
         cohorteId: true,
+        instituto: { select: { id: true, nombre: true } },
       },
     })
   },

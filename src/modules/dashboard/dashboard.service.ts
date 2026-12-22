@@ -37,7 +37,15 @@ type DashboardPostituloRow = {
   inscriptos: number
 }
 
+type InstitutoRow = EstadoCursanteResumen & {
+  institutoId: number | null
+  nombre: string
+  aulas: number
+  inscriptos: number
+}
+
 type DashboardYearBlock = {
+  porInstituto: InstitutoRow[]
   anio: number
   resumen: DashboardResumen
   porPostitulo: DashboardPostituloRow[]
@@ -129,6 +137,7 @@ export const dashboardService = {
 
     const cohortes = await dashboardRepository.findCohortesByScope(
       scope.mode === 'global' ? undefined : scope.cohorteIds,
+      scope.mode === 'global' ? undefined : scope.aulaIds,
     )
     if (cohortes.length === 0) {
       return buildEmptyDashboardResponse(userId, rol, scope)
@@ -146,10 +155,35 @@ export const dashboardService = {
       institutoIds: scope.mode === 'global' ? [] : scope.institutoIds,
     })
 
+    const porInstituto = new Map<number, Map<number | null, InstitutoRow>>()
+    const anios = new Map<number, number>()
+    const porAula = new Map<number, InstitutoRow>()
+    function institutoRow(anio: number, instituto: { id: number; nombre: string } | null) {
+      const rows = porInstituto.get(anio) ?? new Map<number | null, InstitutoRow>()
+      porInstituto.set(anio, rows)
+      const institutoId = instituto?.id ?? null
+      const row = rows.get(institutoId) ?? {
+        institutoId, nombre: instituto?.nombre ?? 'Sin instituto asignado',
+        aulas: 0, inscriptos: 0, ...initialEstadosCursante(),
+      }
+      rows.set(institutoId, row)
+      return row
+    }
+    for (const cohorte of cohortes) {
+      anios.set(cohorte.id, cohorte.anio)
+      for (const aula of cohorte.aulas) {
+        const row = institutoRow(cohorte.anio, aula.instituto)
+        row.aulas++
+        porAula.set(aula.id, row)
+      }
+    }
+
     const cursantesPorCohorte = new Map<number, Set<number>>()
     const estadosPorCohorte = new Map<number, EstadoCursanteResumen>()
 
     for (const item of cursantesEnAula) {
+      const row = porAula.get(item.aulaId)
+      if (row) row[item.estado as keyof EstadoCursanteResumen]++
       const cohorteSet = cursantesPorCohorte.get(item.aula.cohorteId) ?? new Set<number>()
       cohorteSet.add(item.cursanteId)
       cursantesPorCohorte.set(item.aula.cohorteId, cohorteSet)
@@ -161,6 +195,8 @@ export const dashboardService = {
 
     const inscriptosPorCohorte = new Map<number, number>()
     for (const item of inscriptos) {
+      const anio = anios.get(item.cohorteId)
+      if (anio !== undefined) institutoRow(anio, item.instituto).inscriptos++
       inscriptosPorCohorte.set(item.cohorteId, (inscriptosPorCohorte.get(item.cohorteId) ?? 0) + 1)
     }
 
@@ -175,7 +211,7 @@ export const dashboardService = {
         codigo: cohorte.postitulo.codigo,
         anio: cohorte.anio,
         estado: cohorte.estado,
-        aulas: cohorte._count.aulas,
+        aulas: cohorte.aulas.length,
         cursantes,
         cursantesActivos: estados.ACTIVO,
         cursantesAdeudan: estados.ADEUDA,
@@ -208,6 +244,7 @@ export const dashboardService = {
 
         return {
           anio,
+          porInstituto: Array.from(porInstituto.get(anio)?.values() ?? []),
           resumen: buildResumen(yearRows, resumenEstados),
           porPostitulo: [...yearRows].sort((a, b) => a.nombre.localeCompare(b.nombre, 'es')),
         }
