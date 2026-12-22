@@ -1,8 +1,14 @@
 import { userRepository } from '../users/user.repository'
 
 export const authRepository = {
-  findByEmail(email: string) {
-    return userRepository.findAuthByEmail(email)
+  async findByEmail(email: string) {
+    try {
+      return await userRepository.findAuthByEmail(email)
+    } catch (error: any) {
+      if ((error?.errorCode ?? error?.code) !== 'P1001') throw error
+      await new Promise((resolve) => setTimeout(resolve, 500))
+      return userRepository.findAuthByEmail(email)
+    }
   },
 
   findPasswordById(id: number) {

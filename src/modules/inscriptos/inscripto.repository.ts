@@ -75,6 +75,8 @@ export const inscriptoRepository = {
         condicionada: true,
         observaciones: true,
         documentacion: true,
+        revisionDni: true,
+        revisionTitulo: true,
         datosFormulario: true,
         dniAdjuntoUrl: true,
         tituloAdjuntoUrl: true,
@@ -188,6 +190,7 @@ export const inscriptoRepository = {
       where: { id },
       select: {
         id: true,
+        institutoId: true,
         dniAdjuntoUrl: true,
         tituloAdjuntoUrl: true,
       },

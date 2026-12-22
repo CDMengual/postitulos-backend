@@ -12,6 +12,7 @@ router.post('/import', requireRoles('ADMIN'), uploadMemory.single('file'), inscr
 router.patch('/institutos/asignacion-masiva', requireRoles('ADMIN'), inscriptoController.assignInstitutosBulk)
 router.get('/', inscriptoController.getAll)
 router.get('/:id', inscriptoController.getById)
+router.patch('/:id/documentos/:tipo', requireRoles('ADMIN', 'REFERENTE'), inscriptoController.revisarDocumento)
 router.get('/:id/documentos/:tipo/url', inscriptoController.getDocumentoUrl)
 router.patch('/:id', requireRoles('ADMIN', 'REFERENTE'), inscriptoController.update)
 router.patch('/:id/estado', requireRoles('ADMIN', 'REFERENTE'), inscriptoController.updateEstado)

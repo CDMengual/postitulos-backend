@@ -328,10 +328,25 @@ export const inscriptoService = {
     return inscriptoRepository.assignInstitutosBulk(asignaciones)
   },
 
+  async revisarDocumento(id: number, tipo: 'dni' | 'titulo', revision: unknown, institutoId?: number) {
+    if (revision !== null && revision !== 'VERIFICADO' && revision !== 'OBSERVADO') {
+      throw new BadRequestError('Revision invalida')
+    }
+    const result = await inscriptoRepository.prisma.inscripto.updateMany({
+      where: {
+        id, institutoId,
+        ...(tipo === 'dni' ? { dniAdjuntoUrl: { not: null } } : { tituloAdjuntoUrl: { not: null } }),
+      },
+      data: tipo === 'dni' ? { revisionDni: revision } : { revisionTitulo: revision },
+    })
+    if (!result.count) throw new NotFoundError('Documento no disponible')
+    return { tipo, revision }
+  },
+
   async getDocumentoPath(id: number, tipo: 'dni' | 'titulo') {
     const inscripto = await inscriptoRepository.getDocumentoPath(id)
     if (!inscripto) return null
     const path = tipo === 'dni' ? inscripto.dniAdjuntoUrl : inscripto.tituloAdjuntoUrl
-    return { id: inscripto.id, path: path || null }
+    return { id: inscripto.id, institutoId: inscripto.institutoId, path: path || null }
   },
 }

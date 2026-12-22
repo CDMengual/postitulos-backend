@@ -18,7 +18,15 @@ export const authController = {
 
       return sendSuccess(res, 'Login exitoso', { user })
     } catch (err: any) {
-      return sendError(res, err.message || 'Error al iniciar sesion', err.statusCode || 500)
+      if (err.statusCode && err.statusCode < 500) {
+        return sendError(res, err.message, err.statusCode)
+      }
+      const code = err.errorCode ?? err.code
+      console.error('Error al iniciar sesión', code ?? err.name)
+      if (code === 'P1001') {
+        return sendError(res, 'No se pudo conectar a la base de datos. Volvé a intentar en unos segundos.', 503)
+      }
+      return sendError(res, 'Error al iniciar sesión', 500)
     }
   },
 

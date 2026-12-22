@@ -214,7 +214,14 @@ model CohorteInstituto {
   @@index([institutoId])
 }
 
+enum RevisionAdjunto {
+  VERIFICADO
+  OBSERVADO
+}
+
 model Inscripto {
+  revisionDni      RevisionAdjunto?
+  revisionTitulo   RevisionAdjunto?
   id        Int     @id @default(autoincrement())
   cohorteId Int
   cohorte   Cohorte @relation(fields: [cohorteId], references: [id])

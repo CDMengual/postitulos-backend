@@ -49,7 +49,8 @@ export const inscriptoController = {
     try {
       const id = inscriptoSchema.parseId(req.params as Record<string, unknown>)
       const inscripto = await inscriptoService.getById(id)
-      if (!inscripto) return sendError(res, 'Inscripto no encontrado', 404)
+      const institutoId = await inscriptoService.resolveInstitutoFilterForUser(req.user)
+      if (!inscripto || (institutoId && inscripto.institutoId !== institutoId)) return sendError(res, 'Inscripto no encontrado', 404)
       return sendSuccess(res, 'Inscripto obtenido correctamente', inscripto)
     } catch (error) {
       console.error(error)
@@ -97,6 +98,17 @@ export const inscriptoController = {
     }
   },
 
+  async revisarDocumento(req: Request, res: Response) {
+    try {
+      const { id, tipo } = inscriptoSchema.parseDocumentoUrl(req.params, {})
+      const institutoId = await inscriptoService.resolveInstitutoFilterForUser(req.user)
+      const result = await inscriptoService.revisarDocumento(id, tipo, req.body?.revision, institutoId)
+      return sendSuccess(res, 'Revision guardada', result)
+    } catch (error: any) {
+      return sendError(res, error.statusCode ? error.message : 'Error al guardar la revision', error.statusCode || 500)
+    }
+  },
+
   async getDocumentoUrl(req: Request, res: Response) {
     try {
       const { id, tipo, expiresIn } = inscriptoSchema.parseDocumentoUrl(
@@ -104,7 +116,8 @@ export const inscriptoController = {
         req.query as Record<string, unknown>,
       )
       const doc = await inscriptoService.getDocumentoPath(id, tipo)
-      if (!doc) return sendError(res, 'Inscripto no encontrado', 404)
+      const institutoId = await inscriptoService.resolveInstitutoFilterForUser(req.user)
+      if (!doc || (institutoId && doc.institutoId !== institutoId)) return sendError(res, 'Inscripto no encontrado', 404)
       if (!doc.path) return sendError(res, 'El inscripto no tiene documento cargado', 404)
 
       const signedResult = await storageService.createSignedReadUrl(doc.path, expiresIn)
