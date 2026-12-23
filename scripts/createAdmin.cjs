@@ -30,9 +30,16 @@ async function main() {
     if (existing) throw new Error('Ya existe un usuario con ese email o DNI. No se modifico.')
 
     const password = randomBytes(18).toString('base64url')
-    const user = await prisma.user.create({
-      data: { nombre, apellido, dni, email, celular, rol, password: await bcrypt.hash(password, 10) },
-      select: { id: true, email: true, rol: true },
+    const hash = await bcrypt.hash(password, 10)
+    const user = await prisma.$transaction(async tx => {
+      const created = await tx.user.create({
+        data: { nombre, apellido, dni, email, celular, rol, password: hash },
+        select: { id: true, email: true, rol: true },
+      })
+      await tx.eventoAuditoria.create({
+        data: { modulo: 'Usuarios', accion: 'Creación', rol: 'CONSOLA', registroId: created.id, detalle: rol, codigo: 201 },
+      })
+      return created
     })
     console.log(`\nUsuario creado (ID ${user.id}, rol ${user.rol}).`)
     console.log(`Email: ${user.email}`)

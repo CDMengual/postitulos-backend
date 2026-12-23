@@ -24,6 +24,11 @@ export const publicController = {
       (req.body || {}) as Record<string, unknown>,
     )
 
+    if (await publicService.existsInscripcionByCohorteYDni(input.cohorteId, input.dni)) {
+      return sendError(res, 'Ya existe una inscripcion para este DNI en la cohorte', 409, {
+        appCode: 'INSCRIPCION_DUPLICADA_COHORTE_DNI', field: 'dni', cohorteId: input.cohorteId,
+      })
+    }
     const cohorteResult = await publicService.validateCohorteDisponibleParaInscripcion(input.cohorteId)
     if ('error' in cohorteResult && cohorteResult.error) {
       return sendError(res, cohorteResult.error, cohorteResult.code ?? 400)
@@ -34,6 +39,7 @@ export const publicController = {
       return sendError(res, uploadResult.error, uploadResult.code ?? 400)
     }
 
+    res.set('Cache-Control', 'private, no-store')
     return sendSuccess(res, 'URL firmada de subida generada', uploadResult.data)
   },
 
@@ -70,7 +76,7 @@ export const publicController = {
 
       const result = await publicService.createInscripcionPublic(input)
 
-      if ('error' in result && result.error) {
+      if (result.error !== undefined) {
         if (result.code === 409) {
           return sendError(res, result.error, 409, {
             appCode: 'INSCRIPCION_DUPLICADA_COHORTE_DNI',

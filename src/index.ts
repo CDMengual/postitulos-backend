@@ -17,6 +17,8 @@ import { aulaRoutes } from './modules/aulas'
 import { cohorteRoutes } from './modules/cohortes'
 import { errorMiddleware, notFoundMiddleware } from './middlewares/errorMiddleware'
 import { buildCorsOptions } from './shared/http/cors'
+import { auditMiddleware } from './modules/auditoria/eventos'
+import { auditoriaRoutes } from './modules/auditoria/auditoria.routes'
 
 dotenv.config()
 
@@ -28,11 +30,13 @@ app.use(helmet())
 app.use(cors(buildCorsOptions()))
 app.use(express.json({ limit: '1mb' }))
 app.use(cookieParser())
+app.use(auditMiddleware)
 
 // --- Rutas ---
 app.get('/', (_, res) => res.send('API Postitulos funcionando'))
 app.use('/api/public', publicRoutes)
 app.use('/api/auth', authRoutes)
+app.use('/api/auditoria', auditoriaRoutes)
 app.use('/api/users', userRoutes)
 app.use('/api/institutos', institutoRoutes)
 app.use('/api/distritos', distritoRoutes)

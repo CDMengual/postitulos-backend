@@ -103,8 +103,6 @@ const mapAulaDetail = (aula: AulaWithDetail | null) => {
       estado: ins.estado,
       documentacion: ins.documentacion,
       observaciones: ins.observaciones,
-      dniAdjuntoUrl: ins.dniAdjuntoUrl,
-      tituloAdjuntoUrl: ins.tituloAdjuntoUrl,
     })),
   }
 }

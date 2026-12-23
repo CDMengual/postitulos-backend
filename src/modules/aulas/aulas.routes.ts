@@ -4,6 +4,7 @@ import { cursanteController } from '../cursantes'
 import { uploadMemory } from '../../middlewares/uploadMiddleware'
 import { authMiddleware } from '../../middlewares/authMiddleware'
 import { canAccess } from '../../middlewares/accessControl'
+import { requireRoles } from '../../middlewares/roleMiddleware'
 
 const router = Router()
 router.use(authMiddleware)
@@ -33,6 +34,7 @@ router.get(
 )
 router.get(
   '/:aulaId/cursantes/:cursanteId/documentos/:tipo/url',
+  requireRoles('ADMIN', 'REFERENTE'),
   canAccess('aula'),
   cursanteController.getDocumentoUrlEnAula,
 )
@@ -42,6 +44,6 @@ router.patch(
   cursanteController.updateObservacionesEnAula,
 )
 router.patch('/:aulaId/cursantes/:cursanteId/estado', cursanteController.updateEstado)
-router.patch('/:aulaId/cursantes/:cursanteId/documentacion', cursanteController.updateDocumentacion)
+router.patch('/:aulaId/cursantes/:cursanteId/documentacion', requireRoles('ADMIN', 'REFERENTE'), canAccess('aula'), cursanteController.updateDocumentacion)
 
 export default router

@@ -8,7 +8,7 @@ import {
 } from '../errors/app-error'
 
 export function canAccess(resource: 'aula') {
-  return async (req: Request, _res: Response, next: NextFunction) => {
+  return async (req: Request, res: Response, next: NextFunction) => {
     try {
       const user = req.user
       if (!user) return next(new UnauthorizedError('No autenticado'))
@@ -27,12 +27,17 @@ export function canAccess(resource: 'aula') {
             include: {
               admins: { select: { id: true } },
               coordinadores: { select: { id: true } },
-              referentes: { select: { id: true } },
+              referentes: { select: { id: true, institutoId: true } },
               formadores: { select: { id: true } },
             },
           })
 
           if (!aula) return next(new NotFoundError('Aula no encontrada'))
+
+          res.locals.canReadDocuments = user.rol === 'ADMIN' ||
+            (user.rol === 'REFERENTE' && aula.referentes.some(
+              person => person.id === user.id && person.institutoId === aula.institutoId,
+            ))
 
           const pertenece =
             aula.admins.some((u: { id: number }) => u.id === user.id) ||
@@ -51,7 +56,6 @@ export function canAccess(resource: 'aula') {
           return next(new BadRequestError('Tipo de recurso no soportado'))
       }
     } catch (err) {
-      console.error('Error en canAccess:', err)
       return next(err)
     }
   }

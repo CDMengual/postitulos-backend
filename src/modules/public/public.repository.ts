@@ -1,5 +1,6 @@
 import { Prisma } from '@prisma/client'
 import prisma from '../../infrastructure/database/prisma'
+import { getSupabaseBucket } from '../../lib/supabase'
 
 export type PublicDbClient = {
   cohorte: typeof prisma.cohorte
@@ -27,6 +28,16 @@ const publicPostituloSelect = {
 } satisfies Prisma.PostituloSelect
 
 export const publicRepository = {
+  async attachmentsPresent(paths: string[], tx: Prisma.TransactionClient) {
+    if (!paths.length) return true
+    // La limpieza toma el mismo bloqueo de cohorte antes de eliminar un objeto.
+    const rows = await tx.$queryRaw<{ name: string }[]>`
+      SELECT name FROM storage.objects
+      WHERE bucket_id = ${getSupabaseBucket()} AND name IN (${Prisma.join(paths)})
+    `
+    return paths.every(path => rows.some(row => row.name === path))
+  },
+
   findCohortesEnInscripcion() {
     return prisma.cohorte.findMany({
       where: { estado: 'INSCRIPCION' },
@@ -83,13 +94,19 @@ export const publicRepository = {
     })
   },
 
-  countInscriptosDisponibles(cohorteId: number, db: PublicDbClient = prisma) {
-    return db.inscripto.count({
+  async countInscriptosDisponibles(cohorteId: number, db: PublicDbClient = prisma) {
+    const counts = await db.inscripto.groupBy({
+      by: ['estado'],
+      _count: true,
       where: {
         cohorteId,
         estado: { not: 'RECHAZADA' },
       },
     })
+    return {
+      inscriptosTotales: counts.reduce((total, item) => total + item._count, 0),
+      enEspera: counts.find(item => item.estado === 'LISTA_ESPERA')?._count ?? 0,
+    }
   },
 
   findInscripcionByCohorteYDni(cohorteId: number, dni: string, db: PublicDbClient = prisma) {
@@ -103,6 +120,7 @@ export const publicRepository = {
     return tx.cohorte.findUnique({
       where: { id: cohorteId },
       select: {
+        formulario: { select: { campos: true } },
         postitulo: {
           select: { codigo: true },
         },

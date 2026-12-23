@@ -1,9 +1,8 @@
 import { Prisma } from '@prisma/client'
 import prisma from '../../infrastructure/database/prisma'
-import { publicRepository } from './public.repository'
-import { PublicDbClient } from './public.repository'
+import { publicRepository, PublicDbClient } from './public.repository'
+import { SolicitudPublica, validarRespuestas } from './respuestas'
 
-type DisponibilidadInscripcion = ReturnType<typeof calcularDisponibilidad>
 const MAX_SERIALIZATION_RETRIES = 5
 
 const getCapacidad = (value: number | null | undefined) => Math.max(value ?? 0, 0)
@@ -12,17 +11,19 @@ const calcularDisponibilidad = ({
   cupos,
   cuposListaEspera,
   inscriptosTotales,
+  enEspera,
 }: {
   cupos?: number | null
   cuposListaEspera?: number | null
+  enEspera: number
   inscriptosTotales: number
 }) => {
   const capacidadRegular = getCapacidad(cupos)
   const capacidadEspera = getCapacidad(cuposListaEspera)
   const cuposTotales = capacidadRegular + capacidadEspera
-  const inscriptosRegulares = Math.min(inscriptosTotales, capacidadRegular)
-  const inscriptosEspera = Math.max(inscriptosTotales - capacidadRegular, 0)
-  const cuposDisponibles = Math.max(capacidadRegular - inscriptosRegulares, 0)
+  const inscriptosRegulares = Math.min(inscriptosTotales - enEspera, capacidadRegular)
+  const inscriptosEspera = inscriptosTotales - inscriptosRegulares
+  const cuposDisponibles = Math.max(Math.min(capacidadRegular - inscriptosRegulares, cuposTotales - inscriptosTotales), 0)
   const cuposEsperaDisponibles = Math.max(capacidadEspera - inscriptosEspera, 0)
   const cuposTotalesDisponibles = Math.max(cuposTotales - inscriptosTotales, 0)
 
@@ -113,6 +114,11 @@ const ensureCampoTituloDocente = (camposRaw: unknown) => {
     'titulo_tramo_pedagogico',
   ])
 
+  const titulo = {
+    ...CAMPO_TITULO_DOCENTE,
+    required: camposRaw.some(campo => typeof campo?.id === 'string' &&
+      idsPermitidos.has(normalizeKey(campo.id)) && campo.required === true),
+  }
   const camposSinTitulo = camposRaw.filter((campo) => {
     if (!campo || typeof campo !== 'object' || Array.isArray(campo)) return false
     const id = (campo as Record<string, unknown>).id
@@ -128,12 +134,12 @@ const ensureCampoTituloDocente = (camposRaw: unknown) => {
   if (indexDistrito >= 0) {
     return [
       ...camposSinTitulo.slice(0, indexDistrito + 1),
-      CAMPO_TITULO_DOCENTE,
+      titulo,
       ...camposSinTitulo.slice(indexDistrito + 1),
     ]
   }
 
-  return [...camposSinTitulo, CAMPO_TITULO_DOCENTE]
+  return [...camposSinTitulo, titulo]
 }
 
 const evaluarPrioridadEI = (datosFormularioRaw: unknown) => {
@@ -200,10 +206,6 @@ const evaluarPrioridadEA = (datosFormularioRaw: unknown) => {
   return { estado: 'PENDIENTE' as const, prioridad, observaciones: null }
 }
 
-const resolveEstadoInscripcion = (
-  evaluacion: { estado: 'PENDIENTE' | 'RECHAZADA'; prioridad: number; observaciones: string | null },
-) => evaluacion.estado
-
 export const publicService = {
   async getCohortesEnInscripcion() {
     const ahora = new Date()
@@ -214,6 +216,7 @@ export const publicService = {
         cupos: cohorte.cupos,
         cuposListaEspera: cohorte.cuposListaEspera,
         inscriptosTotales: inscriptos.length,
+        enEspera: inscriptos.filter((item: { estado: string }) => item.estado === 'LISTA_ESPERA').length,
       })
       const enPeriodo = estaEnPeriodoInscripcion({
         fechaInicioInscripcion: cohorte.fechaInicioInscripcion,
@@ -263,11 +266,11 @@ export const publicService = {
       return { error: 'La inscripcion para esta cohorte ya cerro', code: 400 as const }
     }
 
-    const inscriptosTotales = await publicRepository.countInscriptosDisponibles(cohorteId, db)
+    const ocupacion = await publicRepository.countInscriptosDisponibles(cohorteId, db)
     const disponibilidad = calcularDisponibilidad({
       cupos: cohorte.cupos,
       cuposListaEspera: cohorte.cuposListaEspera,
-      inscriptosTotales,
+      ...ocupacion,
     })
     if (!disponibilidad.inscripcionHabilitada) {
       return { error: 'La cohorte no tiene cupos disponibles', code: 400 as const }
@@ -276,50 +279,44 @@ export const publicService = {
     return { data: { ...cohorte, ...disponibilidad } }
   },
 
-  async existsInscripcionByCohorteYDni(cohorteId: number, dni: string, db: PublicDbClient) {
+  async existsInscripcionByCohorteYDni(cohorteId: number, dni: string, db: PublicDbClient = prisma) {
     return Boolean(await publicRepository.findInscripcionByCohorteYDni(cohorteId, dni, db))
   },
 
-  async createInscripcionPublic(data: {
-    cohorteId: number
-    nombre: string
-    apellido: string
-    dni: string
-    email?: string | null
-    celular?: string | null
-    datosFormulario?: any
-    dniAdjuntoUrl?: string | null
-    tituloAdjuntoUrl?: string | null
-  }) {
+  async createInscripcionPublic(data: SolicitudPublica) {
     for (let attempt = 1; attempt <= MAX_SERIALIZATION_RETRIES; attempt += 1) {
       try {
         return await prisma.$transaction(
-          async (tx: any) => {
+          async (tx) => {
             await tx.$queryRaw`SELECT id FROM "Cohorte" WHERE id = ${data.cohorteId} FOR UPDATE`
+
+            if (await this.existsInscripcionByCohorteYDni(data.cohorteId, data.dni, tx)) {
+              return { error: 'Ya existe una inscripcion para este DNI en la cohorte', code: 409 as const }
+            }
 
             const cohorteResult = await this.validateCohorteDisponibleParaInscripcion(
               data.cohorteId,
-              tx as unknown as PublicDbClient,
+              tx,
             )
             if ('error' in cohorteResult && cohorteResult.error) return cohorteResult
             if (!('data' in cohorteResult) || !cohorteResult.data) {
               return { error: 'No se pudo validar la disponibilidad de la cohorte', code: 500 as const }
             }
 
-            const yaExiste = await this.existsInscripcionByCohorteYDni(
-              data.cohorteId,
-              data.dni,
-              tx as unknown as PublicDbClient,
-            )
-            if (yaExiste) return { error: 'Ya existe una inscripcion para este DNI en la cohorte', code: 409 as const }
-
             const cohorteMeta = await publicRepository.findCohorteMetaForInscripcion(data.cohorteId, tx)
+            const respuestas = await validarRespuestas(
+              ensureCampoTituloDocente(cohorteMeta?.formulario?.campos), data, tx,
+            )
+            const paths = [data.dniAdjuntoUrl, data.tituloAdjuntoUrl].filter((p): p is string => !!p)
+            if (!await publicRepository.attachmentsPresent(paths, tx)) {
+              return { error: 'Un adjunto ya no está disponible. Volvé a cargarlo.', code: 400 as const }
+            }
             const codigoPostitulo = (cohorteMeta?.postitulo?.codigo || '').trim().toUpperCase()
             const evaluacion =
               codigoPostitulo === 'EI'
-                ? evaluarPrioridadEI(data.datosFormulario)
+                ? evaluarPrioridadEI(respuestas)
                 : codigoPostitulo === 'EA'
-                  ? evaluarPrioridadEA(data.datosFormulario)
+                  ? evaluarPrioridadEA(respuestas)
                   : { estado: 'PENDIENTE' as const, prioridad: 0, observaciones: null }
 
             const inscripto = await publicRepository.createInscripto(
@@ -330,10 +327,11 @@ export const publicService = {
                 dni: data.dni,
                 email: data.email || null,
                 celular: data.celular || null,
-                datosFormulario: data.datosFormulario ?? null,
+                datosFormulario: respuestas,
                 dniAdjuntoUrl: data.dniAdjuntoUrl || null,
                 tituloAdjuntoUrl: data.tituloAdjuntoUrl || null,
-                estado: resolveEstadoInscripcion(evaluacion),
+                estado: evaluacion.estado === 'RECHAZADA' ? 'RECHAZADA'
+                  : cohorteResult.data.cuposDisponibles > 0 ? 'PENDIENTE' : 'LISTA_ESPERA',
                 prioridad: evaluacion.prioridad,
                 observaciones: evaluacion.observaciones,
               },
@@ -342,10 +340,12 @@ export const publicService = {
 
             return { data: inscripto }
           },
-          { isolationLevel: Prisma.TransactionIsolationLevel.Serializable },
+          // Tras esperar el bloqueo de la cohorte, contar con los cambios ya confirmados.
+          { isolationLevel: Prisma.TransactionIsolationLevel.ReadCommitted },
         )
       } catch (error) {
-        if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2034' && attempt < MAX_SERIALIZATION_RETRIES) {
+        if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2034') {
+          if (attempt === MAX_SERIALIZATION_RETRIES) return { error: 'Volvé a intentar en unos segundos', code: 503 as const }
           continue
         }
         throw error

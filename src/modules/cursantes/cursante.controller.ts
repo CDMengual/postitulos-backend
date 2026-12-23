@@ -89,6 +89,7 @@ export const cursanteController = {
   },
 
   async updateDocumentacion(req: Request, res: Response) {
+    if (!res.locals.canReadDocuments) return sendError(res, 'Acceso no permitido', 403)
     const { aulaId, cursanteId, documentacion } = cursanteSchema.parseDocumentacionUpdate(
       req.params as Record<string, unknown>,
       (req.body || {}) as Record<string, unknown>,
@@ -110,7 +111,15 @@ export const cursanteController = {
       return sendError(res, 'Cursante no encontrado en esa aula', 404)
     }
 
-    return sendSuccess(res, 'Detalle de cursante en aula obtenido correctamente', detalle)
+    if (!res.locals.canReadDocuments) {
+      detalle.inscripcionAula.dniAdjuntoUrl = null
+      detalle.inscripcionAula.tituloAdjuntoUrl = null
+    }
+    res.set('Cache-Control', 'private, no-store')
+    return sendSuccess(res, 'Detalle de cursante en aula obtenido correctamente', {
+      ...detalle,
+      puedeRevisarDocumentos: !!res.locals.canReadDocuments,
+    })
   },
 
   async updateObservacionesEnAula(req: Request, res: Response) {
@@ -132,6 +141,7 @@ export const cursanteController = {
   },
 
   async getDocumentoUrlEnAula(req: Request, res: Response) {
+    if (!res.locals.canReadDocuments) return sendError(res, 'Acceso no permitido', 403)
     const { aulaId, cursanteId, tipo, expiresIn } = cursanteSchema.parseDocumentoUrl(
       req.params as Record<string, unknown>,
       req.query as Record<string, unknown>,
@@ -145,6 +155,7 @@ export const cursanteController = {
       return sendError(res, signedResult.error, signedResult.code ?? 500)
     }
 
+    res.set('Cache-Control', 'private, no-store')
     return sendSuccess(res, 'URL firmada de documento generada', signedResult.data)
   },
 }

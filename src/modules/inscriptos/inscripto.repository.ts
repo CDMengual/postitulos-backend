@@ -109,9 +109,12 @@ export const inscriptoRepository = {
     })
   },
 
-  updateDocumentacion(id: number, documentacion: string) {
-    return prisma.inscripto.update({
-      where: { id },
+  async updateDocumentacion(id: number, documentacion: string, institutoId?: number) {
+    const { documentacion: anterior } = await prisma.inscripto.findUniqueOrThrow({
+      where: { id, institutoId }, select: { documentacion: true },
+    })
+    const updated = await prisma.inscripto.update({
+      where: { id, institutoId, documentacion: anterior },
       data: { documentacion: documentacion as any },
       select: {
         id: true,
@@ -119,11 +122,12 @@ export const inscriptoRepository = {
         updatedAt: true,
       },
     })
+    return { ...updated, anterior }
   },
 
-  update(id: number, data: Record<string, unknown>) {
+  update(id: number, data: Record<string, unknown>, institutoId?: number) {
     return prisma.inscripto.update({
-      where: { id },
+      where: { id, institutoId },
       data: data as any,
       select: {
         id: true,

@@ -12,11 +12,17 @@ async function resetPassword(prisma, input) {
   if (answer.trim().toUpperCase() !== 'SI') return console.log('Operación cancelada.')
 
   const password = randomBytes(18).toString('base64url')
-  await prisma.user.update({
-    where: { id: user.id, email },
-    data: { password: await bcrypt.hash(password, 10), sessionVersion: { increment: 1 } },
-    select: { id: true },
-  })
+  const hash = await bcrypt.hash(password, 10)
+  await prisma.$transaction([
+    prisma.user.update({
+      where: { id: user.id, email },
+      data: { password: hash, sessionVersion: { increment: 1 } },
+      select: { id: true },
+    }),
+    prisma.eventoAuditoria.create({
+      data: { modulo: 'Usuarios', accion: 'Restablecimiento de contraseña', rol: 'CONSOLA', registroId: user.id, codigo: 200 },
+    }),
+  ])
   console.log('Nueva contraseña (se muestra una sola vez):', password)
 }
 

@@ -106,12 +106,13 @@ export const inscriptoService = {
     return data
   },
 
-  async updateEstado(id: number, estado: EstadoInscripto) {
+  async updateEstado(id: number, estado: EstadoInscripto, institutoId?: number) {
     return inscriptoRepository.prisma.$transaction(async (tx: any) => {
       const inscripto = await tx.inscripto.findUnique({
-        where: { id },
+        where: { id, institutoId },
         select: {
           id: true,
+          estado: true,
           cohorteId: true,
           institutoId: true,
           datosFormulario: true,
@@ -134,11 +135,12 @@ export const inscriptoService = {
       if (!inscripto) throw new NotFoundError('Inscripto no encontrado')
 
       if (estado !== 'ASIGNADA') {
-        return tx.inscripto.update({
-          where: { id },
+        const updated = await tx.inscripto.update({
+          where: { id, institutoId, estado: inscripto.estado },
           data: { estado },
           select: { id: true, estado: true, updatedAt: true },
         })
+        return { ...updated, anterior: inscripto.estado }
       }
 
       if (!inscripto.institutoId) {
@@ -160,9 +162,9 @@ export const inscriptoService = {
           ? tituloDocenteRaw.trim()
           : null
 
-      const regionFormulario = toPositiveIntOrNull(getValueByKeys(datosFormularioRecord, ['region_residencia']))
+      const regionFormulario = toPositiveIntOrNull(getValueByKeys(datosFormularioRecord, ['region_residencia', 'regionId']))
       const distritoFormulario = toPositiveIntOrNull(
-        getValueByKeys(datosFormularioRecord, ['distrito_residencia']),
+        getValueByKeys(datosFormularioRecord, ['distrito_residencia', 'distritoId']),
       )
 
       let distritoId = inscripto.instituto?.distritoId ?? null
@@ -212,12 +214,15 @@ export const inscriptoService = {
 
       const existenteEnCohorte = await tx.cursanteAula.findFirst({
         where: { cursanteId: cursante.id, aula: { cohorteId: inscripto.cohorteId } },
-        select: { id: true, aulaId: true },
+        select: { id: true, aulaId: true, aula: { select: { institutoId: true } } },
       })
 
       let asignacion: { created: boolean; cursanteAulaId: number; aulaId: number } | undefined
 
       if (existenteEnCohorte) {
+        if (existenteEnCohorte.aula.institutoId !== inscripto.institutoId) {
+          throw new BadRequestError('El cursante ya tiene un aula de otro instituto en esta cohorte')
+        }
         await tx.cursanteAula.update({
           where: { id: existenteEnCohorte.id },
           data: {
@@ -259,21 +264,21 @@ export const inscriptoService = {
       }
 
       const updated = await tx.inscripto.update({
-        where: { id },
+        where: { id, institutoId, estado: inscripto.estado },
         data: { estado: 'ASIGNADA' },
         select: { id: true, estado: true, updatedAt: true },
       })
 
-      return { ...updated, cursanteId: cursante.id, asignacion }
+      return { ...updated, anterior: inscripto.estado, cursanteId: cursante.id, asignacion }
     })
   },
 
-  async updateDocumentacion(id: number, documentacion: DocumentacionInscripto) {
-    return inscriptoRepository.updateDocumentacion(id, documentacion)
+  async updateDocumentacion(id: number, documentacion: DocumentacionInscripto, institutoId?: number) {
+    return inscriptoRepository.updateDocumentacion(id, documentacion, institutoId)
   },
 
-  async update(id: number, data: UpdateInscriptoData) {
-    return inscriptoRepository.update(id, data as Record<string, unknown>)
+  async update(id: number, data: UpdateInscriptoData, institutoId?: number) {
+    return inscriptoRepository.update(id, data as Record<string, unknown>, institutoId)
   },
 
   async assignInstituto(id: number, institutoId: number | null) {
@@ -332,15 +337,21 @@ export const inscriptoService = {
     if (revision !== null && revision !== 'VERIFICADO' && revision !== 'OBSERVADO') {
       throw new BadRequestError('Revision invalida')
     }
+    const current = await inscriptoRepository.prisma.inscripto.findUnique({
+      where: { id, institutoId }, select: { revisionDni: true, revisionTitulo: true },
+    })
+    if (!current) throw new NotFoundError('Documento no disponible')
+    const field = tipo === 'dni' ? 'revisionDni' : 'revisionTitulo'
+    const anterior = current[field]
     const result = await inscriptoRepository.prisma.inscripto.updateMany({
       where: {
-        id, institutoId,
+        id, institutoId, [field]: anterior,
         ...(tipo === 'dni' ? { dniAdjuntoUrl: { not: null } } : { tituloAdjuntoUrl: { not: null } }),
       },
       data: tipo === 'dni' ? { revisionDni: revision } : { revisionTitulo: revision },
     })
     if (!result.count) throw new NotFoundError('Documento no disponible')
-    return { tipo, revision }
+    return { tipo, revision, anterior }
   },
 
   async getDocumentoPath(id: number, tipo: 'dni' | 'titulo') {

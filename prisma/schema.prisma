@@ -8,6 +8,23 @@ datasource db {
   directUrl = env("DIRECT_URL")
 }
 
+model EventoAuditoria {
+  id          Int      @id @default(autoincrement())
+  fecha       DateTime @default(now()) @db.Timestamptz(3)
+  usuarioId   Int?
+  rol         String?
+  modulo      String
+  accion      String
+  registroId  Int?
+  detalle     String?
+  codigo      Int
+
+  @@index([fecha, id])
+  @@index([usuarioId, fecha])
+  @@index([modulo, accion, fecha])
+  @@index([modulo, registroId, fecha])
+}
+
 model Region {
   id        Int        @id
   distritos Distrito[]
@@ -251,6 +268,7 @@ model Inscripto {
   updatedAt DateTime @updatedAt
 
   @@unique([cohorteId, dni]) // evita duplicados en la misma cohorte
+  @@index([dni])
 }
 
 model Formulario {

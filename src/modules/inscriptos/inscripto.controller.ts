@@ -37,13 +37,14 @@ export const inscriptoController = {
     const inscripto = await inscriptoService.getById(id)
     const institutoId = await inscriptoService.resolveInstitutoFilterForUser(req.user)
     if (!inscripto || (institutoId && inscripto.institutoId !== institutoId)) return sendError(res, 'Inscripto no encontrado', 404)
+    res.set('Cache-Control', 'private, no-store')
     return sendSuccess(res, 'Inscripto obtenido correctamente', inscripto)
   },
 
   async update(req: Request, res: Response) {
     const id = inscriptoSchema.parseId(req.params as Record<string, unknown>)
     const data = inscriptoService.normalizeUpdatePayload(req.body || {})
-    const updated = await inscriptoService.update(id, data)
+    const updated = await inscriptoService.update(id, data, await inscriptoService.resolveInstitutoFilterForUser(req.user))
     return sendSuccess(res, 'Inscripcion actualizada correctamente', updated)
   },
 
@@ -52,7 +53,7 @@ export const inscriptoController = {
       req.params as Record<string, unknown>,
       (req.body || {}) as Record<string, unknown>,
     )
-    const updated = await inscriptoService.updateEstado(id, estado)
+    const updated = await inscriptoService.updateEstado(id, estado, await inscriptoService.resolveInstitutoFilterForUser(req.user))
     return sendSuccess(res, 'Estado de inscripcion actualizado correctamente', updated)
   },
 
@@ -61,7 +62,7 @@ export const inscriptoController = {
       req.params as Record<string, unknown>,
       (req.body || {}) as Record<string, unknown>,
     )
-    const updated = await inscriptoService.updateDocumentacion(id, documentacion)
+    const updated = await inscriptoService.updateDocumentacion(id, documentacion, await inscriptoService.resolveInstitutoFilterForUser(req.user))
     return sendSuccess(res, 'Documentacion de inscripcion actualizada correctamente', updated)
   },
 
@@ -87,6 +88,7 @@ export const inscriptoController = {
       return sendError(res, signedResult.error, signedResult.code ?? 500)
     }
 
+    res.set('Cache-Control', 'private, no-store')
     return sendSuccess(res, 'URL firmada de documento generada', signedResult.data)
   },
 

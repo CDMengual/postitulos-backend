@@ -48,6 +48,7 @@ export const inscripcionRepository = {
     return prisma.cursanteAula.update({
       where: { cursanteId_aulaId: { cursanteId, aulaId } },
       data: { estado },
+      omit: { dniAdjuntoUrl: true, tituloAdjuntoUrl: true },
     })
   },
 
@@ -59,6 +60,7 @@ export const inscripcionRepository = {
     return prisma.cursanteAula.update({
       where: { cursanteId_aulaId: { cursanteId, aulaId } },
       data: { documentacion },
+      omit: { dniAdjuntoUrl: true, tituloAdjuntoUrl: true },
     })
   },
 

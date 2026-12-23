@@ -6,7 +6,11 @@ import {
 } from '../../shared/validation/common'
 import { storageService, type PublicDocumentType } from '../../shared/storage/storage.service'
 
-const normalizeDni = (value: unknown) => String(value || '').replace(/\D/g, '').trim()
+const normalizeDni = (value: string) => {
+  const dni = value.replace(/[.\s-]/g, '')
+  if (!/^\d{6,12}$/.test(dni)) throw new BadRequestError('Debe enviar un DNI válido')
+  return dni
+}
 
 const parseTipoDocumento = (value: unknown, field = 'tipo') => {
   const tipo = parseRequiredTrimmedString(value, field).toLowerCase()
@@ -50,8 +54,12 @@ export const publicSchema = {
     const apellido = parseRequiredTrimmedString(body.apellido, 'apellido')
     const dni = normalizeDni(parseRequiredTrimmedString(body.dni, 'dni'))
 
-    if (dni.length < 6 || dni.length > 12) {
-      throw new BadRequestError('Debe enviar un dni valido')
+    const email = parseOptionalTrimmedString(body.email)
+    if (email && !/^[^\s@]+@[^\s@]+$/.test(email)) {
+      throw new BadRequestError('Ingresá un correo electrónico válido')
+    }
+    if (body.datosFormulario != null && (typeof body.datosFormulario !== 'object' || Array.isArray(body.datosFormulario))) {
+      throw new BadRequestError('Las respuestas del formulario no son válidas')
     }
 
     return {
@@ -59,7 +67,7 @@ export const publicSchema = {
       nombre,
       apellido,
       dni,
-      email: parseOptionalTrimmedString(body.email) || null,
+      email: email || null,
       celular: parseOptionalTrimmedString(body.celular) || null,
       datosFormulario: body.datosFormulario ?? null,
       dniAdjuntoUrl: parseOptionalAttachmentPath(body.dniAdjuntoPath ?? body.dniAdjuntoUrl),

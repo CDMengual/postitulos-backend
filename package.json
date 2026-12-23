@@ -9,6 +9,7 @@
     "admin:create": "node scripts/createAdmin.cjs",
     "user:create": "node scripts/createAdmin.cjs",
     "user:reset-password": "node scripts/resetPassword.cjs",
+    "storage:review": "node scripts/storage-review.cjs",
     "seed:postitulos": "node -r ts-node/register prisma/postitulosSeed.ts",
     "seed:postitulos-detalles": "node scripts/updatePostitulosDetalles.cjs",
     "seed:postitulos-tipos": "node scripts/updatePostitulosTipos.cjs",
@@ -35,7 +36,9 @@
     "helmet": "^8.1.0",
     "jsonwebtoken": "^9.0.2",
     "multer": "^2.0.2",
+    "pdf-lib": "^1.17.1",
     "prisma": "^6.19.0",
+    "sharp": "^0.35.6",
     "xlsx": "^0.18.5"
   },
   "devDependencies": {

@@ -67,7 +67,10 @@ export const aulaController = {
 
     if (!aula) return sendError(res, 'Aula no encontrada', 404)
 
-    return sendSuccess(res, 'Aula obtenida correctamente', aula)
+    return sendSuccess(res, 'Aula obtenida correctamente', {
+      ...aula,
+      puedeRevisarDocumentos: !!res.locals.canReadDocuments,
+    })
   },
 
   async create(req: Request, res: Response) {

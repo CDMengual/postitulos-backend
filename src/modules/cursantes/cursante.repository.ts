@@ -22,8 +22,6 @@ export const cursanteRepository = {
             id: true,
             estado: true,
             documentacion: true,
-            dniAdjuntoUrl: true,
-            tituloAdjuntoUrl: true,
             observaciones: true,
             aula: {
               select: {

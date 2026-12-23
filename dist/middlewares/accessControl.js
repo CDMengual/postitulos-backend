@@ -7,7 +7,7 @@ exports.canAccess = canAccess;
 const prisma_1 = __importDefault(require("../infrastructure/database/prisma"));
 const app_error_1 = require("../errors/app-error");
 function canAccess(resource) {
-    return async (req, _res, next) => {
+    return async (req, res, next) => {
         try {
             const user = req.user;
             if (!user)
@@ -24,12 +24,14 @@ function canAccess(resource) {
                         include: {
                             admins: { select: { id: true } },
                             coordinadores: { select: { id: true } },
-                            referentes: { select: { id: true } },
+                            referentes: { select: { id: true, institutoId: true } },
                             formadores: { select: { id: true } },
                         },
                     });
                     if (!aula)
                         return next(new app_error_1.NotFoundError('Aula no encontrada'));
+                    res.locals.canReadDocuments = user.rol === 'ADMIN' ||
+                        (user.rol === 'REFERENTE' && aula.referentes.some(person => person.id === user.id && person.institutoId === aula.institutoId));
                     const pertenece = aula.admins.some((u) => u.id === user.id) ||
                         aula.coordinadores.some((u) => u.id === user.id) ||
                         aula.referentes.some((u) => u.id === user.id) ||
@@ -44,7 +46,6 @@ function canAccess(resource) {
             }
         }
         catch (err) {
-            console.error('Error en canAccess:', err);
             return next(err);
         }
     };

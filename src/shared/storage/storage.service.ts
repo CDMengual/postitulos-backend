@@ -1,4 +1,4 @@
-import crypto from 'crypto'
+import { documentPath, parseDocumentPath, validDocument } from './document'
 import { getSupabaseAdmin, getSupabaseBucket } from '../../lib/supabase'
 
 const MIME_TO_EXT: Record<string, string> = {
@@ -35,14 +35,10 @@ const extractExtension = (fileName: string) => {
   return parts.pop() || null
 }
 
-const buildStoragePath = (
-  cohorteId: number,
-  dni: string,
-  tipo: PublicDocumentType,
-  extension: string,
-) => {
-  const fileId = crypto.randomBytes(16).toString('hex')
-  return `inscripciones/${cohorteId}/${dni}/${tipo}/${fileId}.${extension}`
+async function privateBucketLimit() {
+  const { data, error } = await getSupabaseAdmin().storage.getBucket(getSupabaseBucket())
+  if (error || data?.public !== false) throw new Error('Storage privado no disponible')
+  return Math.min(parseMaxFileSize(), data.file_size_limit ?? Infinity)
 }
 
 const getAllowedMimeTypes = () => Object.keys(MIME_TO_EXT)
@@ -67,19 +63,19 @@ export const storageService = {
       return { error: 'DNI invalido para generar la subida', code: 400 as const }
     }
 
-    const maxFileSize = parseMaxFileSize()
-    if (!Number.isFinite(params.fileSize) || params.fileSize <= 0) {
+    const maxFileSize = await privateBucketLimit()
+    if (!Number.isSafeInteger(params.fileSize) || params.fileSize <= 0) {
       return { error: 'Debe enviar fileSize valido', code: 400 as const }
     }
     if (params.fileSize > maxFileSize) {
       return {
-        error: `El archivo excede el maximo permitido (${maxFileSize} bytes)`,
+        error: `El archivo supera el límite de ${maxFileSize / 1048576} MiB.`,
         code: 400 as const,
       }
     }
 
     const contentType = String(params.contentType || '').toLowerCase().trim()
-    if (!MIME_TO_EXT[contentType]) {
+    if (!getAllowedMimeTypes().includes(contentType)) {
       return {
         error: `Tipo de archivo no permitido. Permitidos: ${getAllowedMimeTypes().join(', ')}`,
         code: 400 as const,
@@ -87,15 +83,13 @@ export const storageService = {
     }
 
     const extensionFromName = extractExtension(params.fileName || '')
-    if (extensionFromName && EXT_TO_MIME[extensionFromName]) {
-      const allowedMimes = EXT_TO_MIME[extensionFromName]
-      if (!allowedMimes.includes(contentType)) {
-        return { error: 'La extension del archivo no coincide con su contentType', code: 400 as const }
-      }
+    if (!extensionFromName || !Array.isArray(EXT_TO_MIME[extensionFromName]) ||
+        !EXT_TO_MIME[extensionFromName].includes(contentType)) {
+      return { error: 'La extension del archivo no coincide con su contentType', code: 400 as const }
     }
 
     const extension = MIME_TO_EXT[contentType]
-    const path = buildStoragePath(params.cohorteId, dni, params.tipo, extension)
+    const path = documentPath(params.cohorteId, dni, params.tipo, extension, params.fileSize)
     const supabase = getSupabaseAdmin()
     const bucket = getSupabaseBucket()
 
@@ -129,46 +123,17 @@ export const storageService = {
       return { error: 'DNI invalido', code: 400 as const }
     }
 
-    const pathMatch = path.match(
-      /^inscripciones\/(\d+)\/(\d{6,12})\/(dni|titulo)\/([a-f0-9]{32})\.(pdf|jpg|png|webp)$/i,
-    )
-
-    if (!pathMatch) {
-      return { error: 'Ruta de archivo invalida', code: 400 as const }
+    const expected = parseDocumentPath(path, params.cohorteId, dni, params.tipo)
+    if (!expected || !expected.size || expected.size > await privateBucketLimit()) {
+      return { error: 'Adjunto inválido. Volvé a subir el archivo.', code: 400 as const }
     }
-
-    const [, cohorteIdStr, dniPath, tipoPath] = pathMatch
-    if (Number(cohorteIdStr) !== params.cohorteId) {
-      return { error: 'El archivo no corresponde a la cohorte enviada', code: 400 as const }
+    const storage = getSupabaseAdmin().storage.from(getSupabaseBucket())
+    const { data, error } = await storage.download(path)
+    if (error || !data) return { error: 'No se pudo verificar el adjunto. Volvé a intentar.', code: 503 as const }
+    if (data.size !== expected.size || !EXT_TO_MIME[expected.ext].includes(data.type) ||
+        !await validDocument(Buffer.from(await data.arrayBuffer()), expected.ext)) {
+      return { error: 'El contenido o el tamaño del adjunto no coincide con el archivo declarado.', code: 400 as const }
     }
-    if (dniPath !== dni) {
-      return { error: 'El archivo no corresponde al DNI enviado', code: 400 as const }
-    }
-    if (tipoPath !== params.tipo) {
-      return { error: `El archivo no corresponde al tipo ${params.tipo}`, code: 400 as const }
-    }
-
-    const parts = path.split('/')
-    const fileName = parts.pop()
-    const folder = parts.join('/')
-    const supabase = getSupabaseAdmin()
-    const bucket = getSupabaseBucket()
-
-    const { data, error } = await supabase.storage.from(bucket).list(folder, {
-      limit: 100,
-      offset: 0,
-      search: fileName,
-    })
-
-    if (error) {
-      return { error: 'No se pudo verificar el archivo en storage', code: 500 as const }
-    }
-
-    const exists = !!data?.some((item) => item.name === fileName)
-    if (!exists) {
-      return { error: 'El archivo no existe en storage', code: 400 as const }
-    }
-
     return { data: { path } }
   },
 
@@ -187,7 +152,8 @@ export const storageService = {
 
     const supabase = getSupabaseAdmin()
     const bucket = getSupabaseBucket()
-    const seconds = Number.isFinite(expiresIn) && expiresIn > 0 ? Math.floor(expiresIn) : 600
+    await privateBucketLimit()
+    const seconds = Number.isSafeInteger(expiresIn) && expiresIn > 0 ? Math.min(expiresIn, 600) : 600
 
     const { data, error } = await supabase.storage.from(bucket).createSignedUrl(cleanPath, seconds)
     if (error || !data?.signedUrl) {

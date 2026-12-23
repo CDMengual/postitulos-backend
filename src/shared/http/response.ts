@@ -7,6 +7,7 @@ export const sendSuccess = (
   meta: any = null,
   statusCode = 200,
 ) => {
+  res.locals?.auditSuccess?.(data)
   return res.status(statusCode).json({
     success: true,
     message,
