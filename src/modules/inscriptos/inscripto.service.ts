@@ -1,5 +1,6 @@
 import { BadRequestError, ForbiddenError, NotFoundError } from '../../errors/app-error'
 import { inscriptoRepository } from './inscripto.repository'
+import { filtroReferente, FiltroInstituto } from '../institutos/vinculos'
 import {
   AsignacionInstituto,
   DocumentacionInscripto,
@@ -34,8 +35,7 @@ export const inscriptoService = {
     if (user.rol !== 'REFERENTE') return institutoId
 
     const dbUser = await inscriptoRepository.findUserInstituto(user.id)
-    if (!dbUser?.institutoId) throw new ForbiddenError('El referente no tiene instituto asignado')
-    return dbUser.institutoId
+    return filtroReferente(dbUser, institutoId)
   },
 
   async list(params: ListInscriptosParams) {
@@ -67,7 +67,18 @@ export const inscriptoService = {
   },
 
   async getById(id: number) {
-    return inscriptoRepository.findById(id)
+    const row = await inscriptoRepository.findById(id)
+    if (!row?.cohorte) return row
+    const { formulario, ...cohorte } = row.cohorte
+    const campos = formulario?.campos
+    const etiquetasFormulario: Record<string,string> = Object.create(null)
+    if (Array.isArray(campos)) {
+      for (const c of campos) {
+        if (c && typeof c === 'object' && !Array.isArray(c) && typeof c.id === 'string' && typeof c.label === 'string')
+          etiquetasFormulario[c.id] = c.label
+      }
+    }
+    return { ...row, cohorte, etiquetasFormulario }
   },
 
   normalizeUpdatePayload(payload: Record<string, unknown>): UpdateInscriptoData {
@@ -106,7 +117,7 @@ export const inscriptoService = {
     return data
   },
 
-  async updateEstado(id: number, estado: EstadoInscripto, institutoId?: number) {
+  async updateEstado(id: number, estado: EstadoInscripto, institutoId?: FiltroInstituto) {
     return inscriptoRepository.prisma.$transaction(async (tx: any) => {
       const inscripto = await tx.inscripto.findUnique({
         where: { id, institutoId },
@@ -273,11 +284,11 @@ export const inscriptoService = {
     })
   },
 
-  async updateDocumentacion(id: number, documentacion: DocumentacionInscripto, institutoId?: number) {
+  async updateDocumentacion(id: number, documentacion: DocumentacionInscripto, institutoId?: FiltroInstituto) {
     return inscriptoRepository.updateDocumentacion(id, documentacion, institutoId)
   },
 
-  async update(id: number, data: UpdateInscriptoData, institutoId?: number) {
+  async update(id: number, data: UpdateInscriptoData, institutoId?: FiltroInstituto) {
     return inscriptoRepository.update(id, data as Record<string, unknown>, institutoId)
   },
 
@@ -333,7 +344,7 @@ export const inscriptoService = {
     return inscriptoRepository.assignInstitutosBulk(asignaciones)
   },
 
-  async revisarDocumento(id: number, tipo: 'dni' | 'titulo', revision: unknown, institutoId?: number) {
+  async revisarDocumento(id: number, tipo: 'dni' | 'titulo', revision: unknown, institutoId?: FiltroInstituto) {
     if (revision !== null && revision !== 'VERIFICADO' && revision !== 'OBSERVADO') {
       throw new BadRequestError('Revision invalida')
     }

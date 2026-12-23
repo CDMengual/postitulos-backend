@@ -1,3 +1,4 @@
+import { institutoDeAula, selectVinculos } from '../institutos/vinculos'
 import { Prisma } from '@prisma/client'
 import {
   BadRequestError,
@@ -163,7 +164,7 @@ export const aulaService = {
     return mapAulaDetail(aula)
   },
 
-  async createForUser({ cohorteId, referenteId, currentUser }: CreateAulaForUserPayload) {
+  async createForUser({ cohorteId, referenteId, institutoId, currentUser }: CreateAulaForUserPayload) {
     if (!currentUser) {
       throw new UnauthorizedError('No autorizado')
     }
@@ -185,9 +186,7 @@ export const aulaService = {
 
     const referentePrincipal = await aulaRepository.findReferenteById(referentePrincipalId)
 
-    if (!referentePrincipal?.institutoId) {
-      throw new BadRequestError('El referente seleccionado no tiene un instituto asignado')
-    }
+    const elegido = institutoDeAula(referentePrincipal, institutoId)
 
     return aulaRepository.transaction(async (tx: any) => {
       const lastAula = await aulaRepository.findLastAulaByCohorte(cohorteId, tx)
@@ -202,7 +201,7 @@ export const aulaService = {
           ...buildAulaPayload({
             numero: nextNumero,
             cohorte,
-            institutoId: referentePrincipal.institutoId,
+            institutoId: elegido,
           }),
           admins: { connect: admins.map((admin: { id: number }) => ({ id: admin.id })) },
           referentes: { connect: [{ id: referentePrincipalId }] },
@@ -240,11 +239,11 @@ export const aulaService = {
 
       for (const bloque of distribucion) {
         const referente = await tx.user.findUnique({
-          where: { id: bloque.referenteId },
-          select: { institutoId: true },
+          where: { id: bloque.referenteId, rol:'REFERENTE', activo:true },
+          select: selectVinculos,
         })
 
-        if (!referente?.institutoId) continue
+        const elegido = institutoDeAula(referente, bloque.institutoId)
 
         for (let i = 0; i < bloque.cantidad; i += 1) {
           const aula = await aulaRepository.create(
@@ -252,7 +251,7 @@ export const aulaService = {
               ...buildAulaPayload({
                 numero,
                 cohorte,
-                institutoId: referente.institutoId,
+                institutoId: elegido,
               }),
               referentes: { connect: [{ id: bloque.referenteId }] },
               admins: { connect: admins.map((admin: { id: number }) => ({ id: admin.id })) },

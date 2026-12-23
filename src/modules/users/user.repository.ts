@@ -2,6 +2,7 @@ import { Rol } from '@prisma/client'
 import prisma from '../../infrastructure/database/prisma'
 
 export const userSelect = {
+  institutosAdicionales: {select:{id:true,nombre:true,distrito:{select:{id:true,nombre:true,region:{select:{id:true}}}}}},
   activo: true,
   ultimoAcceso: true,
   id: true,
@@ -80,6 +81,7 @@ export const userRepository = {
   findAuthByEmail(email: string) {
     return prisma.user.findUnique({
       where: { email },
+      include:{instituto:true,institutosAdicionales:true},
     })
   },
 
@@ -101,6 +103,7 @@ export const userRepository = {
     return prisma.user.findUnique({
       where: { id },
       include: {
+        institutosAdicionales: userSelect.institutosAdicionales,
         instituto: {
           include: {
             distrito: { include: { region: true } },

@@ -7,6 +7,8 @@ export type InstitutoPayload = Record<string, unknown> & {
 
 export type InstitutoWithRelations = Prisma.InstitutoGetPayload<{
   include: {
+    usuarios: { select: { id:true; nombre:true; apellido:true; activo:true } }
+    referentesAdicionales: { select: { id:true; nombre:true; apellido:true; activo:true } }
     distrito: {
       include: { region: true }
     }
@@ -16,6 +18,7 @@ export type InstitutoWithRelations = Prisma.InstitutoGetPayload<{
 export type InstitutoListItem = {
   id: number
   nombre: string
+  referentes?: InstitutoWithRelations['usuarios']
   distritoNombre: string | null
   regionId: number | null
 }

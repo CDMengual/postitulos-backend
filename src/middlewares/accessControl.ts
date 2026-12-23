@@ -1,5 +1,6 @@
 import { Request, Response, NextFunction } from 'express'
 import prisma from '../infrastructure/database/prisma'
+import { institutosDe, selectVinculos } from '../modules/institutos/vinculos'
 import {
   BadRequestError,
   ForbiddenError,
@@ -27,7 +28,7 @@ export function canAccess(resource: 'aula') {
             include: {
               admins: { select: { id: true } },
               coordinadores: { select: { id: true } },
-              referentes: { select: { id: true, institutoId: true } },
+              referentes: { select: { id: true, ...selectVinculos } },
               formadores: { select: { id: true } },
             },
           })
@@ -36,7 +37,7 @@ export function canAccess(resource: 'aula') {
 
           res.locals.canReadDocuments = user.rol === 'ADMIN' ||
             (user.rol === 'REFERENTE' && aula.referentes.some(
-              person => person.id === user.id && person.institutoId === aula.institutoId,
+              person => person.id === user.id && institutosDe(person).includes(aula.institutoId),
             ))
 
           const pertenece =

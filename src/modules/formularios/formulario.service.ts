@@ -11,6 +11,7 @@ const normalizeKey = (key: string) => key.trim().toLowerCase()
 
 const ensureCampoTituloDocente = (camposRaw: unknown) => {
   if (!Array.isArray(camposRaw)) return camposRaw
+  if (camposRaw.some(c => c?.id === 'dni' && c.reglas)) return camposRaw
 
   const idsPermitidos = new Set([
     'titulo_docente_tramo_pedagogico',
@@ -47,6 +48,13 @@ const extractRequisitos = (camposRaw: unknown) => {
     return { excluyentes: [] as string[], prioritarios: [] as string[] }
   }
 
+  if (camposRaw.some(c => c?.id === 'dni' && c.reglas === 'formulario')) {
+    return {
+      excluyentes: camposRaw.filter(c => c.excluyente).map(c => c.label),
+      prioritarios: camposRaw.filter(c => c.prioritario).flatMap(c => c.options ?? []),
+    }
+  }
+
   const byId = (id: string) =>
     camposRaw.find((campo) => {
       if (!campo || typeof campo !== 'object' || Array.isArray(campo)) return false
@@ -81,6 +89,7 @@ export const formularioService = {
       const campos = ensureCampoTituloDocente(formulario.campos)
       return {
         ...formulario,
+        bloqueado: formulario.cohortes.some((c: { _count: { inscriptos: number } }) => c._count.inscriptos > 0),
         campos,
         requisitos: extractRequisitos(campos),
       }
@@ -96,6 +105,7 @@ export const formularioService = {
 
     return {
       ...formulario,
+      bloqueado: formulario.cohortes.some(c => c._count.inscriptos > 0),
       campos,
       requisitos: extractRequisitos(campos),
     }

@@ -52,6 +52,7 @@ export const aulaSchema = {
     const auth = requireAuthUser(user)
     return {
       cohorteId: parseRequiredPositiveInt(body.cohorteId, 'cohorteId'),
+      institutoId: parseOptionalPositiveInt(body.institutoId,'institutoId'),
       referenteId:
         body.referenteId === undefined || body.referenteId === null || String(body.referenteId).trim() === ''
           ? null
@@ -74,6 +75,7 @@ export const aulaSchema = {
       try {
         return {
           referenteId: parseRequiredPositiveInt(item.referenteId, `referenteId en distribucion[${index}]`),
+          institutoId: parseOptionalPositiveInt(item.institutoId,'institutoId'),
           cantidad: parseRequiredPositiveInt(item.cantidad, `cantidad en distribucion[${index}]`),
         }
       } catch (error: any) {

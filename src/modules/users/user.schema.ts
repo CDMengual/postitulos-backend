@@ -1,4 +1,5 @@
 import { Rol } from '@prisma/client'
+import { listaIds } from '../institutos/vinculos'
 import { BadRequestError } from '../../errors/app-error'
 import {
   parseOptionalPositiveInt,
@@ -55,6 +56,13 @@ const normalizeUserPayload = (body: Record<string, unknown>, options: { requireP
   }
   if (Object.prototype.hasOwnProperty.call(body, 'rol')) {
     payload.rol = normalizeRol(body.rol, 'rol')
+  }
+  if (body.institutoIds !== undefined) {
+    const [primero,...otros] = listaIds(body.institutoIds)
+    if (otros.length && payload.rol !== 'REFERENTE') throw new BadRequestError('Solo los referentes pueden tener varios institutos')
+    payload.institutoId = primero ?? null
+    const links = otros.map(id=>({id}))
+    payload.institutosAdicionales = options.requirePassword ? {connect:links} : {set:links}
   }
   if (Object.prototype.hasOwnProperty.call(body, 'password') || options.requirePassword) {
     const password = normalizePassword(body.password, options.requirePassword)

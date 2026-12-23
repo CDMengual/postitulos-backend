@@ -34,6 +34,7 @@ const formularioInclude = {
       fechaInicioInscripcion: true,
       fechaFinInscripcion: true,
       cupos: true,
+      _count: { select: { inscriptos: true } },
     },
   },
 } as const

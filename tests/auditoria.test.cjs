@@ -31,6 +31,7 @@ async function api(t) {
   const app = express()
   app.use(cookieParser(), express.json(), auditMiddleware)
   app.use('/api/auditoria', auditoriaRoutes)
+  app.use('/api/formularios', require('../src/modules/formularios').formularioRoutes)
   app.post('/api/auth/login', (req, res) => sendError(res, 'Error', 401))
   app.post('/api/public/cohortes/:id/inscripciones', (req, res) =>
     sendSuccess(res, 'OK', { id: 42, estado: 'PENDIENTE', dni: 'privado' }, null, 201))
@@ -49,6 +50,22 @@ async function api(t) {
   await once(server, 'listening')
   return (path, options) => fetch('http://127.0.0.1:' + server.address().port + '/api/' + path, options)
 }
+
+test('Solo ADMIN modifica formularios y el registro no guarda las preguntas', async t => {
+  const request = await api(t)
+  const headers = id => ({Cookie:'auth_token='+generateToken({id,sessionVersion:1}),'Content-Type':'application/json'})
+  for (const method of ['POST','PATCH','DELETE']) {
+    assert.equal((await request(method==='POST'?'formularios':'formularios/1',{method,headers:headers(2)})).status,403)
+  }
+  t.mock.method(client.default,'$transaction', async fn => fn({
+    formulario:{create:async ({data})=>({...data,id:8})},
+  }))
+  const body = JSON.stringify({nombre:'Prueba',origenId:3,campos:['dni','nombre','apellido'].map(id=>({id,type:'text',label:'Pregunta privada'}))})
+  assert.equal((await request('formularios',{method:'POST',headers:headers(1),body})).status,201)
+  assert.equal(events.at(-1).accion,'Duplicación')
+  assert.equal(events.at(-1).registroId,8)
+  assert.ok(!JSON.stringify(events).includes('Pregunta privada'))
+})
 
 test('Auditoría solo admite administradores y no registra su propia consulta', async t => {
   const request = await api(t)
@@ -122,4 +139,22 @@ test('La revisión permite identificar el cambio y su responsable', async t => {
   assert.equal(events[0].detalle,'Título · Sin revisión → VERIFICADO')
   assert.equal(events[0].usuarioId,7)
   assert.equal(events[0].registroId,184)
+})
+
+test('Seguimiento solo para ADMIN, sin duplicar la carga de dos referentes del instituto', async t => {
+  const request = await api(t)
+  const get = id => request('auditoria/seguimiento', {headers:{Cookie:'auth_token='+generateToken({id,sessionVersion:1})}})
+  assert.equal((await get(2)).status,403)
+  const carga = [{institutoId:8, cohorteId:3, verificadas:4, pendientes:6, exentas:1}]
+  t.mock.method(client.default,'$queryRaw', async query => query.join('').includes('FROM "Inscripto"') ? carga :
+    [{usuarioId:2, ingresos:1, casos:3, revisiones:5, verificadas:2}])
+  t.mock.method(client.default.user,'findMany', async () => [2,3].map(id=>({
+    id, nombre:'Demo', apellido:String(id), institutoId:8, instituto:{nombre:'Instituto'}, activo:true,
+  })))
+  const response = await get(1)
+  assert.equal(response.status,200)
+  const {data} = await response.json()
+  assert.deepEqual(data.carga,carga)
+  assert.deepEqual(data.referentes.map(u=>u.casos),[3,0])
+  assert.equal(events.length,0)
 })

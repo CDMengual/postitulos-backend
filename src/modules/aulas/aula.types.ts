@@ -13,6 +13,7 @@ export type AuthUser = {
 export type CreateAulaForUserPayload = {
   cohorteId: number
   referenteId?: number | null
+  institutoId?: number
   currentUser?: AuthUser
 }
 
@@ -21,6 +22,7 @@ export type CreateManyAulasPayload = {
   total: number
   distribucion: Array<{
     referenteId: number
+    institutoId?: number
     cantidad: number
   }>
   currentUser?: AuthUser

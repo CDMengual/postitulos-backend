@@ -1,4 +1,5 @@
 import { Prisma } from '@prisma/client'
+import { AppError } from '../../errors/app-error'
 import prisma from '../../infrastructure/database/prisma'
 
 export const cohorteSelect = {
@@ -97,10 +98,16 @@ export const cohorteRepository = {
   },
 
   update(id: number, data: Prisma.CohorteUpdateInput) {
-    return prisma.cohorte.update({
-      where: { id },
-      data,
-      include: cohorteInclude,
+    return prisma.$transaction(async tx => {
+      if (data.formulario) {
+        const [actual] = await tx.$queryRaw<{ formularioId: number | null }[]>`
+          SELECT "formularioId" FROM "Cohorte" WHERE id = ${id} FOR UPDATE`
+        if (actual && actual.formularioId !== null && actual.formularioId !== data.formulario.connect?.id &&
+            await tx.inscripto.findFirst({ where: { cohorteId: id }, select: { id: true } })) {
+          throw new AppError('No se puede sustituir el formulario de una cohorte con inscripciones', 409)
+        }
+      }
+      return tx.cohorte.update({ where: { id }, data, include: cohorteInclude })
     })
   },
 

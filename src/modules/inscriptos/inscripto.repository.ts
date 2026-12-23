@@ -1,10 +1,11 @@
 import prisma from '../../infrastructure/database/prisma'
+import { FiltroInstituto, selectVinculos } from '../institutos/vinculos'
 
 export const inscriptoRepository = {
   findUserInstituto(userId: number) {
     return prisma.user.findUnique({
       where: { id: userId },
-      select: { institutoId: true },
+      select: selectVinculos,
     })
   },
 
@@ -84,6 +85,7 @@ export const inscriptoRepository = {
         updatedAt: true,
         cohorte: {
           select: {
+            formulario: { select: { campos: true } },
             id: true,
             nombre: true,
             anio: true,
@@ -109,7 +111,7 @@ export const inscriptoRepository = {
     })
   },
 
-  async updateDocumentacion(id: number, documentacion: string, institutoId?: number) {
+  async updateDocumentacion(id: number, documentacion: string, institutoId?: FiltroInstituto) {
     const { documentacion: anterior } = await prisma.inscripto.findUniqueOrThrow({
       where: { id, institutoId }, select: { documentacion: true },
     })
@@ -125,7 +127,7 @@ export const inscriptoRepository = {
     return { ...updated, anterior }
   },
 
-  update(id: number, data: Record<string, unknown>, institutoId?: number) {
+  update(id: number, data: Record<string, unknown>, institutoId?: FiltroInstituto) {
     return prisma.inscripto.update({
       where: { id, institutoId },
       data: data as any,

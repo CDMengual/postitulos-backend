@@ -4,8 +4,8 @@ import { sendError, sendSuccess } from '../../shared/http/response'
 import { institutoSchema } from './instituto.schema'
 
 export const institutoController = {
-  async getAll(_req: Request, res: Response) {
-    const institutos = await institutoService.getAll()
+  async getAll(req: Request, res: Response) {
+    const institutos = await institutoService.getAll(req.user?.rol === 'ADMIN')
     return sendSuccess(res, 'Institutos obtenidos correctamente', institutos, {
       total: institutos.length,
     })
@@ -13,7 +13,7 @@ export const institutoController = {
 
   async getById(req: Request, res: Response) {
     const id = institutoSchema.parseId(req.params as Record<string, unknown>)
-    const instituto = await institutoService.getById(id)
+    const instituto = await institutoService.getById(id,req.user?.rol === 'ADMIN')
 
     if (!instituto) {
       return sendError(res, 'Instituto no encontrado', 404)

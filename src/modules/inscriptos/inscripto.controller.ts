@@ -4,6 +4,7 @@ import { storageService } from '../../shared/storage/storage.service'
 import { inscriptoImportService } from './inscripto-import.service'
 import { inscriptoService } from './inscripto.service'
 import { inscriptoSchema } from './inscripto.schema'
+import { permiteInstituto } from '../institutos/vinculos'
 
 export const inscriptoController = {
   async previewImport(req: Request, res: Response) {
@@ -36,7 +37,7 @@ export const inscriptoController = {
     const id = inscriptoSchema.parseId(req.params as Record<string, unknown>)
     const inscripto = await inscriptoService.getById(id)
     const institutoId = await inscriptoService.resolveInstitutoFilterForUser(req.user)
-    if (!inscripto || (institutoId && inscripto.institutoId !== institutoId)) return sendError(res, 'Inscripto no encontrado', 404)
+    if (!inscripto || !permiteInstituto(institutoId, inscripto.institutoId)) return sendError(res, 'Inscripto no encontrado', 404)
     res.set('Cache-Control', 'private, no-store')
     return sendSuccess(res, 'Inscripto obtenido correctamente', inscripto)
   },
@@ -80,7 +81,7 @@ export const inscriptoController = {
     )
     const doc = await inscriptoService.getDocumentoPath(id, tipo)
     const institutoId = await inscriptoService.resolveInstitutoFilterForUser(req.user)
-    if (!doc || (institutoId && doc.institutoId !== institutoId)) return sendError(res, 'Inscripto no encontrado', 404)
+    if (!doc || !permiteInstituto(institutoId, doc.institutoId)) return sendError(res, 'Inscripto no encontrado', 404)
     if (!doc.path) return sendError(res, 'El inscripto no tiene documento cargado', 404)
 
     const signedResult = await storageService.createSignedReadUrl(doc.path, expiresIn)

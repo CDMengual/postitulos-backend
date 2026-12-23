@@ -17,7 +17,8 @@ async function changeAccount(id: number, actorId: number, data: Prisma.UserUnche
       }
     }
     if (!data) return tx.user.delete({ where: { id }, select: userSelect })
-    const invalidate = roleChanged || data.password !== undefined || data.activo !== undefined ||
+    if (roleChanged && data.rol !== 'REFERENTE') data.institutosAdicionales = {set:[]}
+    const invalidate = roleChanged || data.institutosAdicionales !== undefined || data.password !== undefined || data.activo !== undefined ||
       (data.email !== undefined && data.email !== current.email)
     return tx.user.update({
       where: { id },

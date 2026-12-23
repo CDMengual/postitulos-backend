@@ -51,19 +51,52 @@ auditoriaRoutes.use(authMiddleware, requireRoles('ADMIN'), (_req, res, next) => 
   next()
 })
 
-auditoriaRoutes.get('/actividad/:id', async (req, res) => {
-  const id = positive(req.params.id)
-  const [summary] = await prisma.$queryRaw<object[]>`
-    SELECT count(*) FILTER (WHERE accion = 'Inicio de sesión')::int AS ingresos,
+type Actividad = { ingresos: number; casos: number; revisiones: number; verificadas: number }
+const metricas = Prisma.sql`count(*) FILTER (WHERE accion = 'Inicio de sesión')::int AS ingresos,
       count(DISTINCT "registroId") FILTER (WHERE modulo = 'Inscripciones'
         AND accion IN ('Revisión de documento','Cambio de documentación','Cambio de estado','Asignación de instituto','Edición'))::int AS casos,
       count(*) FILTER (WHERE accion = 'Revisión de documento')::int AS revisiones,
       count(DISTINCT "registroId") FILTER (WHERE modulo = 'Inscripciones' AND accion = 'Cambio de documentación'
         AND detalle IN ('VERIFICADA','PENDIENTE → VERIFICADA','NO_CORRESPONDE → VERIFICADA'))::int AS verificadas
-    FROM "EventoAuditoria" WHERE "usuarioId" = ${id} AND codigo BETWEEN 200 AND 299
+    `
+const periodo = Prisma.sql`codigo BETWEEN 200 AND 299
     AND fecha >= (date_trunc('day', now() AT TIME ZONE 'America/Argentina/Buenos_Aires') - interval '29 days')
       AT TIME ZONE 'America/Argentina/Buenos_Aires'`
+auditoriaRoutes.get('/actividad/:id', async (req, res) => {
+  const id = positive(req.params.id)
+  const [summary] = await prisma.$queryRaw<Actividad[]>`
+    SELECT ${metricas} FROM "EventoAuditoria" WHERE "usuarioId" = ${id} AND ${periodo}`
   return sendSuccess(res, 'Actividad', summary)
+})
+
+auditoriaRoutes.get('/seguimiento', async (_req, res) => {
+  const [carga, referentes, actividad] = await prisma.$transaction([
+    prisma.$queryRaw<object[]>`
+      SELECT i."institutoId", COALESCE(t.nombre,'Sin instituto') AS instituto, i."cohorteId",
+        concat(p.nombre, ' · ', COALESCE(c.nombre, c.anio::text), ' #', c.id) AS cohorte,
+        count(*) FILTER (WHERE i.documentacion = 'VERIFICADA')::int AS verificadas,
+        count(*) FILTER (WHERE i.documentacion = 'PENDIENTE')::int AS pendientes,
+        count(*) FILTER (WHERE i.documentacion = 'NO_CORRESPONDE')::int AS exentas
+      FROM "Inscripto" i LEFT JOIN "Instituto" t ON t.id = i."institutoId"
+      JOIN "Cohorte" c ON c.id = i."cohorteId" JOIN "Postitulo" p ON p.id = c."postituloId"
+      WHERE i.estado <> 'RECHAZADA'
+      GROUP BY i."institutoId", t.nombre, i."cohorteId", c.id, p.nombre
+      ORDER BY c.anio DESC, p.nombre`,
+    prisma.user.findMany({
+      where: { rol: 'REFERENTE' }, orderBy: [{ apellido: 'asc' }, { nombre: 'asc' }],
+      select: { id: true, nombre: true, apellido: true, activo: true, ultimoAcceso: true,
+        institutoId: true, instituto: { select: { nombre: true } }, institutosAdicionales:{select:{nombre:true}} },
+    }),
+    prisma.$queryRaw<(Actividad & {usuarioId:number})[]>`
+      SELECT "usuarioId", ${metricas} FROM "EventoAuditoria"
+      WHERE ${periodo} AND rol = 'REFERENTE' AND "usuarioId" IS NOT NULL GROUP BY "usuarioId"`,
+  ])
+  const stats = new Map(actividad.map(a => [a.usuarioId, a]))
+  return sendSuccess(res, 'Seguimiento', { carga, referentes: referentes.map(u => ({
+    id: u.id, nombre: u.apellido + ', ' + u.nombre, activo: u.activo, ultimoAcceso: u.ultimoAcceso,
+    instituto: [u.instituto?.nombre,...(u.institutosAdicionales??[]).map(i=>i.nombre)].filter(Boolean).join(' · ') || 'Sin instituto', institutoId: u.institutoId,
+    ingresos: 0, casos: 0, verificadas: 0, revisiones: 0, ...stats.get(u.id),
+  })) })
 })
 
 async function caso(value: unknown): Promise<Prisma.EventoAuditoriaWhereInput> {
@@ -92,6 +125,7 @@ async function referencias(items: Prisma.EventoAuditoriaGetPayload<{}>[]) {
   const ids = (modulo: string) => items.flatMap(e => e.modulo === modulo && e.registroId ? [e.registroId] : [])
   const person = { id: true, nombre: true, apellido: true }
   const loaders = {
+    Formularios: (id: number[]) => prisma.formulario.findMany({ where: { id: { in: id } }, select: { id: true, nombre: true } }),
     Inscripciones: async (id: number[]) => (await prisma.inscripto.findMany({
       where: { id: { in: id } }, select: { ...person, cohorte: { select: { nombre: true, anio: true, postitulo: { select: { nombre: true } } } } },
     })).map(r => ({ id: r.id, nombre: r.apellido + ', ' + r.nombre + ' · ' + r.cohorte.postitulo.nombre + ' · ' + (r.cohorte.nombre || r.cohorte.anio) })),

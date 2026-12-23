@@ -1,6 +1,7 @@
 import { Prisma } from '@prisma/client'
 
 export type CreateCursanteInput = {
+  distritoId?: unknown
   nombre?: unknown
   apellido?: unknown
   dni?: unknown

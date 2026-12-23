@@ -1,4 +1,5 @@
 import { Prisma } from '@prisma/client'
+import { evaluarReglas } from '../formularios/editor'
 import prisma from '../../infrastructure/database/prisma'
 import { publicRepository, PublicDbClient } from './public.repository'
 import { SolicitudPublica, validarRespuestas } from './respuestas'
@@ -107,6 +108,7 @@ const CAMPO_TITULO_DOCENTE = {
 
 const ensureCampoTituloDocente = (camposRaw: unknown) => {
   if (!Array.isArray(camposRaw)) return camposRaw
+  if (camposRaw.some(c => c?.id === 'dni' && c.reglas)) return camposRaw
   const idsPermitidos = new Set([
     'titulo_docente_tramo_pedagogico',
     'titulo_docente_o_tramo_pedagogico',
@@ -312,12 +314,12 @@ export const publicService = {
               return { error: 'Un adjunto ya no está disponible. Volvé a cargarlo.', code: 400 as const }
             }
             const codigoPostitulo = (cohorteMeta?.postitulo?.codigo || '').trim().toUpperCase()
-            const evaluacion =
+            const evaluacion = evaluarReglas(cohorteMeta?.formulario?.campos, respuestas) ?? (
               codigoPostitulo === 'EI'
                 ? evaluarPrioridadEI(respuestas)
                 : codigoPostitulo === 'EA'
                   ? evaluarPrioridadEA(respuestas)
-                  : { estado: 'PENDIENTE' as const, prioridad: 0, observaciones: null }
+                  : { estado: 'PENDIENTE' as const, prioridad: 0, observaciones: null })
 
             const inscripto = await publicRepository.createInscripto(
               {

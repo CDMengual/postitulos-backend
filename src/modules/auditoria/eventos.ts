@@ -2,6 +2,7 @@ import { RequestHandler } from 'express'
 import prisma from '../../prisma/client'
 
 const modulos: Record<string, string> = {
+  formularios: 'Formularios',
   users: 'Usuarios', institutos: 'Institutos', postitulos: 'Postítulos', aulas: 'Aulas',
   cohortes: 'Cohortes', cursantes: 'Cursantes', inscripciones: 'Inscripciones',
   auth: 'Acceso', public: 'Inscripciones',
@@ -37,7 +38,7 @@ const valores = new Set([
 ])
 const campos = [
   'nombre', 'apellido', 'dni', 'email', 'celular', 'rol', 'institutoId', 'observaciones',
-  'prioridad', 'condicionada', 'fechaInicio', 'fechaFin', 'fechaInicioInscripcion',
+  'campos', 'postituloId', 'prioridad', 'condicionada', 'fechaInicio', 'fechaFin', 'fechaInicioInscripcion',
   'fechaFinInscripcion', 'cupos', 'cuposListaEspera', 'formularioId', 'codigo', 'descripcion',
 ]
 
@@ -78,6 +79,19 @@ export const auditMiddleware: RequestHandler = (req, res, next) => {
   if (!event) return next()
   res.locals.auditSuccess = (data: Record<string, unknown> | null) => {
     if (event.modulo !== 'Acceso') event.registroId ??= id(data?.id)
+    if (event.modulo === 'Institutos') {
+      for (const key of ['agregarReferentes','quitarReferentes']) {
+        const ids = req.body?.[key]
+        if (Array.isArray(ids) && ids.length && ids.every(Number.isSafeInteger))
+          event.detalle.push((key==='agregarReferentes'?'Referentes asociados #':'Referentes desvinculados #')+ids.join(', #'))
+      }
+    }
+    if (event.modulo === 'Usuarios' && Array.isArray(req.body?.institutoIds))
+      event.detalle.push('Institutos: '+(req.body.institutoIds.join(', ') || 'sin asignar'))
+    if (event.modulo === 'Formularios' && event.accion === 'Creación' && id(req.body?.origenId)) {
+      event.accion = 'Duplicación'
+      event.detalle.push('Formulario original #' + id(req.body.origenId))
+    }
     if (event.accion === 'Edición' && req.body) {
       const enviados = campos.filter(key => Object.prototype.hasOwnProperty.call(req.body, key))
       if (enviados.length) event.detalle.push('Campos enviados: ' + enviados.join(', '))

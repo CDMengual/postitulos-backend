@@ -2,6 +2,10 @@ import { Prisma } from '@prisma/client'
 import prisma from '../../infrastructure/database/prisma'
 
 export const cursanteRepository = {
+  findDistrito(id: number) {
+    return prisma.distrito.findUnique({ where: { id }, select: { id: true, regionId: true } })
+  },
+
   create(data: Prisma.CursanteCreateInput) {
     return prisma.cursante.create({ data })
   },

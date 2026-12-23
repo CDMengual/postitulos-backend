@@ -1,4 +1,5 @@
 import { Prisma } from '@prisma/client'
+import { selectVinculos } from '../institutos/vinculos'
 import prisma from '../../infrastructure/database/prisma'
 
 const buildUserAulaWhere = (userId: number) => ({
@@ -87,8 +88,8 @@ export const aulaRepository = {
 
   findReferenteById(id: number) {
     return prisma.user.findUnique({
-      where: { id },
-      select: { institutoId: true },
+      where: { id, rol:'REFERENTE', activo:true },
+      select: selectVinculos,
     })
   },
 

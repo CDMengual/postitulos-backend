@@ -28,32 +28,36 @@ const ensureDistritoExists = async (distritoId: number) => {
   }
 }
 
-const mapInstitutoListItem = (instituto: InstitutoWithRelations): InstitutoListItem => ({
+import { listaIds } from './vinculos'
+
+const mapInstitutoListItem = (instituto: InstitutoWithRelations, admin=false): InstitutoListItem => ({
   id: instituto.id,
+  ...(admin && {referentes:[...new Map([...instituto.usuarios,...instituto.referentesAdicionales].map(u=>[u.id,u])).values()]
+    .sort((a,b)=>a.apellido.localeCompare(b.apellido,'es'))}),
   nombre: instituto.nombre,
   distritoNombre: instituto.distrito?.nombre || null,
   regionId: instituto.distrito?.region?.id || null,
 })
 
-const mapInstitutoDetail = (instituto: InstitutoWithRelations): InstitutoDetail => ({
-  ...mapInstitutoListItem(instituto),
+const mapInstitutoDetail = (instituto: InstitutoWithRelations, admin=false): InstitutoDetail => ({
+  ...mapInstitutoListItem(instituto,admin),
   distritoId: instituto.distritoId,
   regionNombre: instituto.distrito?.region ? `Region ${instituto.distrito.region.id}` : null,
 })
 
 export const institutoService = {
-  async getAll() {
+  async getAll(admin=false) {
     const institutos = await institutoRepository.findMany()
-    return institutos.map(mapInstitutoListItem)
+    return institutos.map(i=>mapInstitutoListItem(i,admin))
   },
 
-  async getById(id: number) {
+  async getById(id: number,admin=false) {
     parseInstitutoId(id)
 
     const instituto = await institutoRepository.findById(id)
     if (!instituto) return null
 
-    return mapInstitutoDetail(instituto)
+    return mapInstitutoDetail(instituto,admin)
   },
 
   async create(payload: InstitutoPayload) {
@@ -64,10 +68,10 @@ export const institutoService = {
     const distritoId = parseDistritoId(payload.distritoId)
     await ensureDistritoExists(distritoId)
 
-    return institutoRepository.create({
+    return mapInstitutoDetail(await institutoRepository.guardar(null,{
       nombre: payload.nombre.trim(),
       distrito: { connect: { id: distritoId } },
-    })
+    },listaIds(payload.agregarReferentes ?? []),[]),true)
   },
 
   async update(id: number, payload: InstitutoPayload) {
@@ -97,7 +101,10 @@ export const institutoService = {
       data.distrito = { connect: { id: distritoId } }
     }
 
-    return institutoRepository.update(id, data)
+    const agregar = listaIds(payload.agregarReferentes ?? [])
+    const quitar = listaIds(payload.quitarReferentes ?? [])
+    if(agregar.some(i=>quitar.includes(i))) throw new BadRequestError('Asignaciones incompatibles')
+    return mapInstitutoDetail(await institutoRepository.guardar(id,data,agregar,quitar),true)
   },
 
   async remove(id: number) {

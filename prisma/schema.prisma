@@ -46,6 +46,7 @@ model Instituto {
   distritoId Int
   distrito   Distrito @relation(fields: [distritoId], references: [id])
   usuarios   User[]
+  referentesAdicionales User[] @relation("InstitutosAdicionales")
   aulas      Aula[]
   inscriptos Inscripto[]
   cohorteInstitutos CohorteInstituto[]
@@ -65,6 +66,7 @@ model User {
   ultimoAcceso DateTime?
   institutoId Int?
   instituto   Instituto? @relation(fields: [institutoId], references: [id])
+  institutosAdicionales Instituto[] @relation("InstitutosAdicionales")
 
   aulasAdmin       Aula[] @relation("AdminAulas")
   aulasCoordinador Aula[] @relation("CoordinadorAulas")

@@ -11,6 +11,20 @@ const normalizeText = (value: unknown) => {
   return text === '' ? null : text
 }
 
+async function ubicacion(value: unknown) {
+  if (value == null || value === '') return {}
+  const id = typeof value === 'string' && /^\d+$/.test(value) ? Number(value) : value
+  if (typeof id !== 'number' || !Number.isInteger(id) || id < 1 || id > 2147483647) {
+    throw new BadRequestError('Distrito inválido')
+  }
+  const distrito = await cursanteRepository.findDistrito(id)
+  if (!distrito) throw new BadRequestError('El distrito seleccionado no existe')
+  return {
+    distrito: { connect: { id } },
+    region: { connect: { id: distrito.regionId } },
+  }
+}
+
 const normalizeCursantePayload = (input: CreateCursanteInput) => {
   const nombre = normalizeText(input.nombre)
   const apellido = normalizeText(input.apellido)
@@ -127,6 +141,7 @@ export const cursanteService = {
     }
 
     const cursante = await this.create({
+      ...await ubicacion(input.distritoId),
       nombre,
       apellido,
       dni,
@@ -167,6 +182,7 @@ export const cursanteService = {
       }
 
       cursante = await this.create({
+        ...await ubicacion(input.distritoId),
         nombre: normalized.nombre,
         apellido: normalized.apellido,
         dni: normalized.dni,
