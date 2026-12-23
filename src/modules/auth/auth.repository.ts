@@ -15,9 +15,8 @@ export const authRepository = {
     return userRepository.findPasswordById(id)
   },
 
-  updatePassword(id: number, password: string) {
-    return userRepository.updatePassword(id, password)
-  },
+  updatePassword: userRepository.updatePassword,
+  recordLogin: userRepository.recordLogin,
 
   findCurrentUserById(id: number) {
     return userRepository.findCurrentUserById(id)

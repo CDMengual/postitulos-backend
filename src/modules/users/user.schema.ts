@@ -30,7 +30,7 @@ const normalizePassword = (value: unknown, required: boolean) => {
 }
 
 const normalizeUserPayload = (body: Record<string, unknown>, options: { requirePassword: boolean }) => {
-  const payload: Record<string, unknown> = { ...body }
+  const payload: Record<string, unknown> = {}
 
   if (Object.prototype.hasOwnProperty.call(body, 'nombre')) {
     payload.nombre = parseRequiredTrimmedString(body.nombre, 'nombre')
@@ -57,7 +57,8 @@ const normalizeUserPayload = (body: Record<string, unknown>, options: { requireP
     payload.rol = normalizeRol(body.rol, 'rol')
   }
   if (Object.prototype.hasOwnProperty.call(body, 'password') || options.requirePassword) {
-    payload.password = normalizePassword(body.password, options.requirePassword)
+    const password = normalizePassword(body.password, options.requirePassword)
+    if (password) payload.password = password
   }
 
   return payload

@@ -7,53 +7,34 @@ import { publicSchema } from './public.schema'
 
 export const publicController = {
   async cohortesEnInscripcion(_req: Request, res: Response) {
-    try {
-      const data = await publicService.getCohortesEnInscripcion()
-      return sendSuccess(res, 'Cohortes publicas obtenidas', data)
-    } catch (err) {
-      console.error(err)
-      return sendError(res, 'Error al obtener cohortes publicas')
-    }
+    const data = await publicService.getCohortesEnInscripcion()
+    return sendSuccess(res, 'Cohortes publicas obtenidas', data)
   },
 
   async getCohorte(req: Request, res: Response) {
-    try {
-      const id = publicSchema.parseCohorteId(req.params as Record<string, unknown>)
-      const data = await publicService.getCohortePublic(id)
-      if (!data) return sendError(res, 'Cohorte no encontrada', 404)
-      return sendSuccess(res, 'Cohorte publica obtenida', data)
-    } catch (err: any) {
-      console.error(err)
-      return sendError(res, err.message || 'Error al obtener cohorte publica', err.statusCode || 500)
-    }
+    const id = publicSchema.parseCohorteId(req.params as Record<string, unknown>)
+    const data = await publicService.getCohortePublic(id)
+    if (!data) return sendError(res, 'Cohorte no encontrada', 404)
+    return sendSuccess(res, 'Cohorte publica obtenida', data)
   },
 
   async signUpload(req: Request, res: Response) {
-    try {
-      const input = publicSchema.parseSignUpload(
-        req.params as Record<string, unknown>,
-        (req.body || {}) as Record<string, unknown>,
-      )
+    const input = publicSchema.parseSignUpload(
+      req.params as Record<string, unknown>,
+      (req.body || {}) as Record<string, unknown>,
+    )
 
-      const cohorteResult = await publicService.validateCohorteDisponibleParaInscripcion(input.cohorteId)
-      if ('error' in cohorteResult && cohorteResult.error) {
-        return sendError(res, cohorteResult.error, cohorteResult.code ?? 400)
-      }
-
-      const uploadResult = await storageService.createSignedUploadForPublicForm(input)
-      if ('error' in uploadResult && uploadResult.error) {
-        return sendError(res, uploadResult.error, uploadResult.code ?? 400)
-      }
-
-      return sendSuccess(res, 'URL firmada de subida generada', uploadResult.data)
-    } catch (err: any) {
-      console.error(err)
-      return sendError(
-        res,
-        err.message || 'Error al generar URL firmada de subida',
-        err.statusCode || 500,
-      )
+    const cohorteResult = await publicService.validateCohorteDisponibleParaInscripcion(input.cohorteId)
+    if ('error' in cohorteResult && cohorteResult.error) {
+      return sendError(res, cohorteResult.error, cohorteResult.code ?? 400)
     }
+
+    const uploadResult = await storageService.createSignedUploadForPublicForm(input)
+    if ('error' in uploadResult && uploadResult.error) {
+      return sendError(res, uploadResult.error, uploadResult.code ?? 400)
+    }
+
+    return sendSuccess(res, 'URL firmada de subida generada', uploadResult.data)
   },
 
   async createInscripcion(req: Request, res: Response) {
@@ -101,7 +82,7 @@ export const publicController = {
       }
 
       return sendSuccess(res, 'Inscripcion recibida correctamente', result.data, null, 201)
-    } catch (err: any) {
+    } catch (err) {
       if (
         err instanceof Prisma.PrismaClientKnownRequestError &&
         err.code === 'P2002' &&
@@ -117,8 +98,7 @@ export const publicController = {
         })
       }
 
-      console.error(err)
-      return sendError(res, err.message || 'Error al registrar inscripcion publica', err.statusCode || 500)
+      throw err
     }
   },
 }

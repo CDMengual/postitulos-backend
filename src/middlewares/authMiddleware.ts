@@ -2,15 +2,28 @@ import { Request, Response, NextFunction } from 'express'
 import jwt from 'jsonwebtoken'
 import { UnauthorizedError } from '../errors/app-error'
 
-export function authMiddleware(req: Request, _res: Response, next: NextFunction) {
+import { userRepository } from '../modules/users/user.repository'
+import { AUTH_COOKIE_NAME, getAuthCookieClearOptions } from '../shared/http/auth-cookie'
+
+export async function authMiddleware(req: Request, res: Response, next: NextFunction) {
   const token = req.cookies?.auth_token
   if (!token) return next(new UnauthorizedError('No autorizado'))
 
-  try {
-    const decoded = jwt.verify(token, process.env.JWT_SECRET as string) as Express.Request['user']
-    req.user = decoded
-    return next()
-  } catch (_err) {
+  const reject = () => {
+    res.clearCookie(AUTH_COOKIE_NAME, getAuthCookieClearOptions())
     return next(new UnauthorizedError('Token invalido o expirado'))
   }
+  let decoded
+  try {
+    decoded = jwt.verify(token, process.env.JWT_SECRET as string, { algorithms: ['HS256'] })
+  } catch {
+    return reject()
+  }
+  if (typeof decoded === 'string' || !Number.isSafeInteger(decoded.id) ||
+      !Number.isSafeInteger(decoded.sessionVersion)) return reject()
+
+  const user = await userRepository.findSession(decoded.id)
+  if (!user?.activo || user.sessionVersion !== decoded.sessionVersion) return reject()
+  req.user = { id: user.id, email: user.email, rol: user.rol }
+  return next()
 }

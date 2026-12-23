@@ -2,6 +2,8 @@ import { Rol } from '@prisma/client'
 import prisma from '../../infrastructure/database/prisma'
 
 export const userSelect = {
+  activo: true,
+  ultimoAcceso: true,
   id: true,
   nombre: true,
   apellido: true,
@@ -61,17 +63,17 @@ export const userRepository = {
     })
   },
 
-  update(id: number, data: Record<string, unknown>) {
-    return prisma.user.update({
+  findSession(id: number) {
+    return prisma.user.findUnique({
       where: { id },
-      data: data as any,
-      select: userSelect,
+      select: { id: true, rol: true, email: true, activo: true, sessionVersion: true },
     })
   },
 
-  delete(id: number) {
-    return prisma.user.delete({
-      where: { id },
+  recordLogin(id: number, sessionVersion: number, ultimoAcceso: Date) {
+    return prisma.user.updateMany({
+      where: { id, activo: true, sessionVersion },
+      data: { ultimoAcceso },
     })
   },
 
@@ -84,14 +86,14 @@ export const userRepository = {
   findPasswordById(id: number) {
     return prisma.user.findUnique({
       where: { id },
-      select: { id: true, password: true },
+      select: { id: true, password: true, sessionVersion: true },
     })
   },
 
-  updatePassword(id: number, password: string) {
-    return prisma.user.update({
-      where: { id },
-      data: { password },
+  updatePassword(id: number, password: string, sessionVersion: number) {
+    return prisma.user.updateMany({
+      where: { id, activo: true, sessionVersion },
+      data: { password, sessionVersion: { increment: 1 } },
     })
   },
 

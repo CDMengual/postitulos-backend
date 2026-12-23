@@ -7,43 +7,46 @@ const express_1 = __importDefault(require("express"));
 const dotenv_1 = __importDefault(require("dotenv"));
 const cors_1 = __importDefault(require("cors"));
 const cookie_parser_1 = __importDefault(require("cookie-parser"));
-const auth_routes_1 = __importDefault(require("./routes/auth.routes"));
-const user_routes_1 = __importDefault(require("./routes/user.routes"));
-const instituto_routes_1 = __importDefault(require("./routes/instituto.routes"));
-const distrito_routes_1 = __importDefault(require("./routes/distrito.routes"));
-const postitulo_routes_1 = __importDefault(require("./routes/postitulo.routes"));
-const aulas_routes_1 = __importDefault(require("./routes/aulas.routes"));
-const cursante_routes_1 = __importDefault(require("./routes/cursante.routes"));
-const cohorte_routes_1 = __importDefault(require("./routes/cohorte.routes"));
-const formulario_routes_1 = __importDefault(require("./routes/formulario.routes"));
-const public_routes_1 = __importDefault(require("./routes/public.routes"));
-const inscripto_routes_1 = __importDefault(require("./routes/inscripto.routes"));
-const dashboard_routes_1 = __importDefault(require("./routes/dashboard.routes"));
+const helmet_1 = __importDefault(require("helmet"));
+const auth_1 = require("./modules/auth");
+const users_1 = require("./modules/users");
+const cursantes_1 = require("./modules/cursantes");
+const dashboard_1 = require("./modules/dashboard");
+const distritos_1 = require("./modules/distritos");
+const formularios_1 = require("./modules/formularios");
+const institutos_1 = require("./modules/institutos");
+const inscriptos_1 = require("./modules/inscriptos");
+const postitulos_1 = require("./modules/postitulos");
+const public_1 = require("./modules/public");
+const aulas_1 = require("./modules/aulas");
+const cohortes_1 = require("./modules/cohortes");
+const errorMiddleware_1 = require("./middlewares/errorMiddleware");
+const cors_2 = require("./shared/http/cors");
 dotenv_1.default.config();
 const app = (0, express_1.default)();
 const PORT = process.env.PORT || 4000;
 // --- Middlewares ---
-app.use((0, cors_1.default)({
-    origin: process.env.CLIENT_URL || 'http://localhost:3000',
-    credentials: true, // ✅ permite cookies
-}));
-app.use(express_1.default.json());
-app.use((0, cookie_parser_1.default)()); // ✅ debe ir antes de las rutas
+app.use((0, helmet_1.default)());
+app.use((0, cors_1.default)((0, cors_2.buildCorsOptions)()));
+app.use(express_1.default.json({ limit: '1mb' }));
+app.use((0, cookie_parser_1.default)());
 // --- Rutas ---
-app.get('/', (_, res) => res.send('✅ API Postítulos funcionando'));
-app.use('/api/public', public_routes_1.default);
-app.use('/api/auth', auth_routes_1.default);
-app.use('/api/users', user_routes_1.default);
-app.use('/api/institutos', instituto_routes_1.default);
-app.use('/api/distritos', distrito_routes_1.default);
-app.use('/api/postitulos', postitulo_routes_1.default);
-app.use('/api/aulas', aulas_routes_1.default);
-app.use('/api/cursantes', cursante_routes_1.default);
-app.use('/api/cohortes', cohorte_routes_1.default);
-app.use('/api/formularios', formulario_routes_1.default);
-app.use('/api/inscripciones', inscripto_routes_1.default);
-app.use('/api/dashboard', dashboard_routes_1.default);
+app.get('/', (_, res) => res.send('API Postitulos funcionando'));
+app.use('/api/public', public_1.publicRoutes);
+app.use('/api/auth', auth_1.authRoutes);
+app.use('/api/users', users_1.userRoutes);
+app.use('/api/institutos', institutos_1.institutoRoutes);
+app.use('/api/distritos', distritos_1.distritoRoutes);
+app.use('/api/postitulos', postitulos_1.postituloRoutes);
+app.use('/api/aulas', aulas_1.aulaRoutes);
+app.use('/api/cursantes', cursantes_1.cursanteRoutes);
+app.use('/api/cohortes', cohortes_1.cohorteRoutes);
+app.use('/api/formularios', formularios_1.formularioRoutes);
+app.use('/api/inscripciones', inscriptos_1.inscriptoRoutes);
+app.use('/api/dashboard', dashboard_1.dashboardRoutes);
+app.use(errorMiddleware_1.notFoundMiddleware);
+app.use(errorMiddleware_1.errorMiddleware);
 // --- Servidor ---
 app.listen(PORT, () => {
-    console.log(`🚀 Servidor corriendo en http://localhost:${PORT}`);
+    console.log(`Servidor corriendo en http://localhost:${PORT}`);
 });

@@ -14,7 +14,7 @@ async function resetPassword(prisma, input) {
   const password = randomBytes(18).toString('base64url')
   await prisma.user.update({
     where: { id: user.id, email },
-    data: { password: await bcrypt.hash(password, 10) },
+    data: { password: await bcrypt.hash(password, 10), sessionVersion: { increment: 1 } },
     select: { id: true },
   })
   console.log('Nueva contraseña (se muestra una sola vez):', password)

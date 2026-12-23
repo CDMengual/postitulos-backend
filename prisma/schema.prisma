@@ -43,6 +43,9 @@ model User {
   celular     String?
   rol         Rol        @default(REFERENTE)
   password    String
+  activo      Boolean    @default(true)
+  sessionVersion Int     @default(0)
+  ultimoAcceso DateTime?
   institutoId Int?
   instituto   Instituto? @relation(fields: [institutoId], references: [id])
 

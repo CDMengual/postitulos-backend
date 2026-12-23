@@ -10,13 +10,16 @@ import { authRepository } from './auth.repository'
 export async function login(email: string, password: string) {
   const user = await authRepository.findByEmail(email)
 
-  if (!user || !(await bcrypt.compare(password, user.password))) {
+  if (!user || !(await bcrypt.compare(password, user.password)) || !user.activo) {
     throw new UnauthorizedError('Usuario o contrasena no validos')
   }
 
-  const token = generateToken({ id: user.id, email: user.email, rol: user.rol })
-  const { password: _, ...safeUser } = user
-  return { user: safeUser, token }
+  const { password: _, sessionVersion, ...safeUser } = user
+  const token = generateToken({ id: user.id, email: user.email, rol: user.rol, sessionVersion })
+  const ultimoAcceso = new Date()
+  const result = await authRepository.recordLogin(user.id, sessionVersion, ultimoAcceso)
+  if (!result.count) throw new UnauthorizedError('Volvé a iniciar sesión')
+  return { user: { ...safeUser, ultimoAcceso }, token }
 }
 
 export async function getCurrentUser(userId: number) {
@@ -26,7 +29,7 @@ export async function getCurrentUser(userId: number) {
     throw new NotFoundError('Usuario no encontrado')
   }
 
-  const { password: _, ...safeUser } = user
+  const { password: _, sessionVersion: _version, ...safeUser } = user
   return safeUser
 }
 
@@ -51,7 +54,7 @@ export async function changePassword(
 
   const currentPasswordOk = await bcrypt.compare(currentPassword, user.password)
   if (!currentPasswordOk) {
-    throw new UnauthorizedError('La contrasena actual es incorrecta')
+    throw new BadRequestError('La contrasena actual es incorrecta')
   }
 
   const sameAsCurrent = await bcrypt.compare(newPassword, user.password)
@@ -60,5 +63,6 @@ export async function changePassword(
   }
 
   const hashedPassword = await bcrypt.hash(newPassword, 10)
-  await authRepository.updatePassword(userId, hashedPassword)
+  const result = await authRepository.updatePassword(userId, hashedPassword, user.sessionVersion)
+  if (!result.count) throw new UnauthorizedError('Volvé a iniciar sesión')
 }
