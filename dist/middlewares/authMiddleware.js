@@ -23,10 +23,10 @@ async function authMiddleware(req, res, next) {
     catch {
         return reject();
     }
-    if (typeof decoded === 'string' || !Number.isSafeInteger(decoded.id) ||
+    if (typeof decoded === 'string' || !decoded.jti || !decoded.exp || !Number.isSafeInteger(decoded.id) ||
         !Number.isSafeInteger(decoded.sessionVersion))
         return reject();
-    const user = await user_repository_1.userRepository.findSession(decoded.id);
+    const user = await user_repository_1.userRepository.findSession(decoded.id, decoded.jti);
     if (!user?.activo || user.sessionVersion !== decoded.sessionVersion)
         return reject();
     req.user = { id: user.id, email: user.email, rol: user.rol };

@@ -52,7 +52,17 @@ model Instituto {
   cohorteInstitutos CohorteInstituto[]
 }
 
+model SesionRevocada {
+  jti       String   @id @db.Uuid
+  userId    Int
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  vence     DateTime
+
+  @@index([vence])
+}
+
 model User {
+  sesionesRevocadas SesionRevocada[]
   id          Int        @id @default(autoincrement())
   nombre      String
   apellido    String

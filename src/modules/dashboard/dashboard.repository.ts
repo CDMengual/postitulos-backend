@@ -1,18 +1,11 @@
 import prisma from '../../infrastructure/database/prisma'
 
-const buildUserAulaWhere = (userId: number) => ({
-  OR: [
-    { admins: { some: { id: userId } } },
-    { referentes: { some: { id: userId } } },
-    { formadores: { some: { id: userId } } },
-    { coordinadores: { some: { id: userId } } },
-  ],
-})
+import { alcanceAulas } from '../aulas/alcance'
 
 export const dashboardRepository = {
-  findUserAulas(userId: number) {
+  async findUserAulas(userId: number, rol: string) {
     return prisma.aula.findMany({
-      where: buildUserAulaWhere(userId),
+      where: await alcanceAulas(userId, rol),
       select: {
         id: true,
         cohorteId: true,

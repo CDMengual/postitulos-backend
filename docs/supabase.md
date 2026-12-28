@@ -1,6 +1,6 @@
 # Retomar el proyecto con Supabase
 
-Esta migracion inicia una base PostgreSQL vacia; no importa datos de MySQL.
+La secuencia de migraciones prepara una base PostgreSQL vacía y no importa datos de MySQL.
 Express, Prisma y la autenticacion JWT siguen siendo los responsables de la API.
 Supabase se usa para PostgreSQL y Storage, sin migrar usuarios a Supabase Auth.
 
@@ -18,6 +18,8 @@ Supabase se usa para PostgreSQL y Storage, sin migrar usuarios a Supabase Auth.
 ```powershell
 npm ci
 npm run prisma:generate
+npm run prisma:status
+# Revisar el destino y todas las migraciones pendientes antes de aplicar.
 npm run prisma:deploy
 npm run prisma:status
 npm run dev
@@ -25,7 +27,7 @@ npm run dev
 
 Probar `http://localhost:4000/`. El health check solo verifica que Express esta funcionando; no prueba la conexion a PostgreSQL. `prisma:status` comprueba la conexion y el historial.
 
-La migracion inicial crea las tablas del schema actual, incluidas las relaciones y enums. No crea usuarios ni datos de prueba. El seed existente solo carga formularios y requiere los postitulos EI y EA previamente creados; no usarlo como inicializador de una base vacia.
+El esquema vigente resulta de aplicar las migraciones en orden. Para crear cuentas usá el comando de la sección siguiente. `npm run seed:formularios` requiere EI y EA ya creados y puede sobrescribir formularios. Las cargas de datos son opcionales.
 
 ## Crear usuarios y primer administrador
 
@@ -33,7 +35,7 @@ Ejecutar `npm run user:create` en una terminal local (`npm run admin:create` sig
 
 Iniciar sesion desde el frontend o con `POST /api/auth/login`, enviando JSON con `email` y `password`. La respuesta establece una cookie HttpOnly. Conservar esa cookie para consultar `GET /api/auth/me`. No crear el usuario desde Supabase Auth ni escribir una password en texto plano en la tabla User.
 
-## Postitulos recuperados
+## Cargas históricas de postítulos
 
 `npm run seed:postitulos` crea EI (Enseñanza con imágenes) y EA (Educación ambiental. Nuevas miradas y propuestas transversales para el aula), con los requisitos conservados en el repo. Si el codigo ya existe, conserva sus datos sin actualizarlos. No completa tipos, titulos otorgados, resoluciones ni cargas horarias porque no se recuperaron esos datos. EyCD e IB quedan pendientes de confirmar sus nombres.
 
@@ -43,7 +45,7 @@ Iniciar sesion desde el frontend o con `POST /api/auth/login`, enviando JSON con
 
 Para limitar la carga: `npm run seed:postitulos-detalles -- --codigos=EyCD,IB,JA,DIS,MC`. Los registros existentes se actualizan por codigo; los nuevos reciben el nombre exacto del Excel. Los codigos EyCD e IB conservan los usados por los scripts historicos; JA, DIS y MC se asignaron al recuperar estas ofertas. Adultos figura solo como "Adultos" en el Excel. Solo se crean titulos otorgados cuando estan explicitamente confirmados en los textos. Los requisitos conservados de EyCD e IB se usan al crear esos registros; no se sobrescriben requisitos existentes.
 
-EI: 400 horas y titulo de especializacion confirmado. EA: 410 horas, sin tipo ni titulo otorgado confirmado. Ambos: modalidad virtual con encuentros sincronicos. No se infiere puntaje numerico ni distribucion entre horas sincronicas y virtuales. Programa se guarda separado de planEstudios; EA no tiene plan separado confirmado. Los identificadores se guardan en resolucionNumero, resolucionPuntajeNumero y dictamenNumero. Ver [contrato y renderizado de documentos](documentos-postitulos.md). Este comando sobrescribe los campos documentados con los datos de las fuentes y verifica su persistencia en la base; no debe ejecutarse para conservar ediciones posteriores de esos campos.
+EI: 400 horas y titulo de especializacion confirmado. EA: 410 horas, sin título otorgado confirmado. La clasificación posterior se detalla abajo. Ambos: modalidad virtual con encuentros sincronicos. No se infiere puntaje numerico ni distribucion entre horas sincronicas y virtuales. Programa se guarda separado de planEstudios; EA no tiene plan separado confirmado. Los identificadores se guardan en resolucionNumero, resolucionPuntajeNumero y dictamenNumero. Ver [contrato y renderizado de documentos](documentos-postitulos.md). Este comando sobrescribe los campos documentados con los datos de las fuentes y verifica su persistencia en la base; no debe ejecutarse para conservar ediciones posteriores de esos campos.
 
 ### Clasificacion confirmada
 

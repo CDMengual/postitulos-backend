@@ -23,6 +23,8 @@ import { auditoriaRoutes } from './modules/auditoria/auditoria.routes'
 dotenv.config()
 
 const app = express()
+const trustedProxies = process.env.TRUSTED_PROXIES?.split(',').map(value => value.trim()).filter(Boolean)
+if (trustedProxies?.length) app.set('trust proxy', trustedProxies)
 const PORT = process.env.PORT || 4000
 
 // --- Middlewares ---

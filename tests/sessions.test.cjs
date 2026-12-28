@@ -91,3 +91,24 @@ test('La edición general ignora los campos internos de sesión', () => {
   })
   assert.deepEqual(payload, { nombre: 'Ana' })
 })
+
+test('Logout revoca solo la sesión actual, incluso con dos logins en el mismo segundo', async t => {
+  const row = account(t)
+  const { authController } = require('../src/modules/auth/auth.controller')
+  const revoked = new Set()
+  prisma.user.findUnique = async ({ where }) =>
+    revoked.has(where.sesionesRevocadas?.none.jti) ? null : { ...row }
+  prisma.sesionRevocada = {
+    deleteMany: async () => ({}),
+    upsert: async ({ create }) => { revoked.add(create.jti) },
+  }
+  prisma.$transaction = queries => Promise.all(queries)
+  t.after(() => { delete prisma.sesionRevocada })
+  const first = await auth.login(row.email, password)
+  const second = await auth.login(row.email, password)
+  assert.notEqual(first.token, second.token)
+  const res = { clearCookie() {}, status() { return this }, json() {} }
+  await authController.logout({ cookies: { auth_token: first.token } }, res)
+  await assert.rejects(authorize(first.token), { statusCode: 401 })
+  assert.equal((await authorize(second.token)).id, row.id)
+})

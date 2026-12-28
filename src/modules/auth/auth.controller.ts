@@ -1,4 +1,5 @@
 import { Request, Response } from 'express'
+import prisma from '../../infrastructure/database/prisma'
 import jwt from 'jsonwebtoken'
 import * as authService from './auth.service'
 import { sendSuccess, sendError } from '../../shared/http/response'
@@ -21,16 +22,24 @@ export const authController = {
   },
 
   async logout(req: Request, res: Response) {
-    // El cierre sigue siendo posible aunque la cookie haya vencido.
+    let claims
     try {
-      const claims = jwt.verify(req.cookies?.[AUTH_COOKIE_NAME], process.env.JWT_SECRET!, { algorithms: ['HS256'] })
-      if (typeof claims !== 'string' && Number.isSafeInteger(claims.id) && typeof claims.rol === 'string') {
-        req.user = { id: claims.id, rol: claims.rol, email: claims.email }
-      }
+      claims = jwt.verify(req.cookies?.[AUTH_COOKIE_NAME], process.env.JWT_SECRET!, { algorithms: ['HS256'] })
     } catch {
-      // Sin identidad verificable, solo se elimina la cookie.
+      // Una cookie vencida o inválida se puede borrar sin consultar la base.
     }
     res.clearCookie(AUTH_COOKIE_NAME, getAuthCookieClearOptions())
+    if (claims && typeof claims !== 'string' && claims.jti && claims.exp &&
+        Number.isSafeInteger(claims.id) && typeof claims.rol === 'string') {
+      req.user = { id: claims.id, rol: claims.rol, email: claims.email }
+      const { id, jti, exp } = claims
+      await prisma.$transaction([
+        prisma.sesionRevocada.deleteMany({ where: { vence: { lte: new Date() } } }),
+        prisma.sesionRevocada.upsert({
+          where: { jti }, update: {}, create: { jti, userId: id, vence: new Date(exp * 1000) },
+        }),
+      ])
+    }
     return sendSuccess(res, 'Sesion cerrada correctamente')
   },
 

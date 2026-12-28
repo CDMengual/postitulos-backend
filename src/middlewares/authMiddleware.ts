@@ -19,10 +19,10 @@ export async function authMiddleware(req: Request, res: Response, next: NextFunc
   } catch {
     return reject()
   }
-  if (typeof decoded === 'string' || !Number.isSafeInteger(decoded.id) ||
+  if (typeof decoded === 'string' || !decoded.jti || !decoded.exp || !Number.isSafeInteger(decoded.id) ||
       !Number.isSafeInteger(decoded.sessionVersion)) return reject()
 
-  const user = await userRepository.findSession(decoded.id)
+  const user = await userRepository.findSession(decoded.id, decoded.jti)
   if (!user?.activo || user.sessionVersion !== decoded.sessionVersion) return reject()
   req.user = { id: user.id, email: user.email, rol: user.rol }
   return next()

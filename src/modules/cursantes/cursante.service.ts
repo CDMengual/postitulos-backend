@@ -87,8 +87,7 @@ export const cursanteService = {
   },
 
   async remove(id: number) {
-    await cursanteRepository.deleteAulasByCursanteId(id)
-    return cursanteRepository.delete(id)
+    return cursanteRepository.deleteWithEnrollments(id)
   },
 
   async list({ search, page = 1, limit = 10 }: ListCursantesInput) {

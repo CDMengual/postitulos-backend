@@ -26,6 +26,9 @@ const eventos_1 = require("./modules/auditoria/eventos");
 const auditoria_routes_1 = require("./modules/auditoria/auditoria.routes");
 dotenv_1.default.config();
 const app = (0, express_1.default)();
+const trustedProxies = process.env.TRUSTED_PROXIES?.split(',').map(value => value.trim()).filter(Boolean);
+if (trustedProxies?.length)
+    app.set('trust proxy', trustedProxies);
 const PORT = process.env.PORT || 4000;
 // --- Middlewares ---
 app.use((0, helmet_1.default)());

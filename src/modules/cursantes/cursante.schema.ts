@@ -40,6 +40,26 @@ export const cursanteSchema = {
     return parseRequiredPositiveInt(params[field], field)
   },
 
+  parseUpdate(body: unknown) {
+    if (!body || typeof body !== 'object' || Array.isArray(body) || !Object.keys(body).length) {
+      throw new BadRequestError('Enviá los campos a modificar')
+    }
+    const data: { nombre?: string; apellido?: string; dni?: string; email?: string | null;
+      celular?: string | null; titulo?: string | null } = {}
+    for (const [key, value] of Object.entries(body)) {
+      if (key === 'nombre' || key === 'apellido' || key === 'dni') {
+        if (typeof value !== 'string' || !value.trim()) throw new BadRequestError('Campo inválido: ' + key)
+        data[key] = value.trim()
+      } else if (key === 'email' || key === 'celular' || key === 'titulo') {
+        if (value !== null && typeof value !== 'string') throw new BadRequestError('Campo inválido: ' + key)
+        data[key] = value?.trim() || null
+      } else {
+        throw new BadRequestError('Campo no editable')
+      }
+    }
+    return data
+  },
+
   parseStandaloneCreate(body: Record<string, unknown>) {
     return {
       ...body,

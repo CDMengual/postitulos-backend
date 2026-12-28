@@ -21,7 +21,7 @@ export const cursanteController = {
 
   async update(req: Request, res: Response) {
     const id = cursanteSchema.parseId(req.params as Record<string, unknown>)
-    const updated = await cursanteService.update(id, req.body)
+    const updated = await cursanteService.update(id, cursanteSchema.parseUpdate(req.body))
     return sendSuccess(res, 'Cursante actualizado correctamente', updated)
   },
 

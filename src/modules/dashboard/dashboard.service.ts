@@ -70,7 +70,7 @@ type DashboardDesgranamientoRow = {
 const getDashboardScope = async (userId: number, rol: string): Promise<DashboardScope> => {
   if (rol === 'ADMIN') return { mode: 'global' }
 
-  const aulas = await dashboardRepository.findUserAulas(userId)
+  const aulas = await dashboardRepository.findUserAulas(userId, rol)
   return {
     mode: 'user',
     aulaIds: [...new Set(aulas.map((aula: any) => aula.id))] as number[],

@@ -64,9 +64,9 @@ export const userRepository = {
     })
   },
 
-  findSession(id: number) {
+  findSession(id: number, jti: string) {
     return prisma.user.findUnique({
-      where: { id },
+      where: { id, sesionesRevocadas: { none: { jti } } },
       select: { id: true, rol: true, email: true, activo: true, sessionVersion: true },
     })
   },

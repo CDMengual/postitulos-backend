@@ -2,14 +2,7 @@ import { Prisma } from '@prisma/client'
 import { selectVinculos } from '../institutos/vinculos'
 import prisma from '../../infrastructure/database/prisma'
 
-const buildUserAulaWhere = (userId: number) => ({
-  OR: [
-    { admins: { some: { id: userId } } },
-    { referentes: { some: { id: userId } } },
-    { formadores: { some: { id: userId } } },
-    { coordinadores: { some: { id: userId } } },
-  ],
-})
+import { alcanceAulas } from './alcance'
 
 export const aulaRepository = {
   countCursantesByEstado(aulaId: number, estado: 'ACTIVO' | 'ADEUDA' | 'BAJA' | 'FINALIZADO') {
@@ -20,7 +13,7 @@ export const aulaRepository = {
     return prisma.cursanteAula.count({ where: { aulaId } })
   },
 
-  findManyForUser(args: {
+  async findManyForUser(args: {
     userId: number
     rol: string
     cohorteWhere: Prisma.CohorteWhereInput
@@ -38,7 +31,7 @@ export const aulaRepository = {
     return prisma.aula.findMany({
       where: {
         cohorte: args.cohorteWhere,
-        ...buildUserAulaWhere(args.userId),
+        ...await alcanceAulas(args.userId, args.rol),
       },
       select: args.select,
       orderBy: args.orderBy,
@@ -200,14 +193,14 @@ export const aulaRepository = {
     })
   },
 
-  findAccessibleAulasByCohorte(userId: number, rol: string, cohorteId: number) {
+  async findAccessibleAulasByCohorte(userId: number, rol: string, cohorteId: number) {
     return prisma.aula.findMany({
       where:
         rol === 'ADMIN'
           ? { cohorteId }
           : {
               cohorteId,
-              ...buildUserAulaWhere(userId),
+              ...await alcanceAulas(userId, rol),
             },
       select: { id: true, nombre: true, codigo: true, numero: true },
       orderBy: [{ numero: 'asc' }],

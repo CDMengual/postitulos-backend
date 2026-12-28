@@ -32,7 +32,8 @@ const getValueByKeys = (source: Record<string, unknown> | null, keys: string[]):
 export const inscriptoService = {
   async resolveInstitutoFilterForUser(user: UserContext | undefined, institutoId?: number) {
     if (!user) throw new ForbiddenError('No autorizado')
-    if (user.rol !== 'REFERENTE') return institutoId
+    if (user.rol === 'ADMIN') return institutoId
+    if (user.rol !== 'REFERENTE') throw new ForbiddenError('Acceso no permitido')
 
     const dbUser = await inscriptoRepository.findUserInstituto(user.id)
     return filtroReferente(dbUser, institutoId)

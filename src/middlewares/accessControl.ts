@@ -19,14 +19,13 @@ export function canAccess(resource: 'aula') {
           const aulaIdRaw = req.params.aulaId ?? req.params.id
           const aulaId = Number(aulaIdRaw)
 
-          if (!aulaIdRaw || Number.isNaN(aulaId)) {
+          if (!Number.isSafeInteger(aulaId) || aulaId < 1 || aulaId > 2147483647) {
             return next(new BadRequestError('aulaId invalido'))
           }
 
           const aula = await prisma.aula.findUnique({
             where: { id: aulaId },
             include: {
-              admins: { select: { id: true } },
               coordinadores: { select: { id: true } },
               referentes: { select: { id: true, ...selectVinculos } },
               formadores: { select: { id: true } },
@@ -40,13 +39,11 @@ export function canAccess(resource: 'aula') {
               person => person.id === user.id && institutosDe(person).includes(aula.institutoId),
             ))
 
-          const pertenece =
-            aula.admins.some((u: { id: number }) => u.id === user.id) ||
-            aula.coordinadores.some((u: { id: number }) => u.id === user.id) ||
-            aula.referentes.some((u: { id: number }) => u.id === user.id) ||
-            aula.formadores.some((u: { id: number }) => u.id === user.id)
+          const pertenece = res.locals.canReadDocuments ||
+            (user.rol === 'COORDINADOR' && aula.coordinadores.some(u => u.id === user.id)) ||
+            (user.rol === 'FORMADOR' && aula.formadores.some(u => u.id === user.id))
 
-          if (!pertenece && user.rol !== 'ADMIN') {
+          if (!pertenece) {
             return next(new ForbiddenError('Acceso no permitido'))
           }
 

@@ -77,7 +77,7 @@ test('Permisos de documentos en aula según rol, asignación e instituto', async
     [4,'COORDINADOR',false],[5,'FORMADOR',false],[6,'REFERENTE',false]]) {
     const res = { locals: {} }
     await canAccess('aula')({ params: { aulaId: '1' }, user: { id, rol } }, res, err => {
-      if (id === 6) assert.equal(err.statusCode, 403)
+      if (id === 3 || id === 6) assert.equal(err.statusCode, 403)
       else assert.equal(err, undefined)
     })
     assert.equal(res.locals.canReadDocuments, allowed)

@@ -1,9 +1,10 @@
+import { requireRoles } from '../../middlewares/roleMiddleware'
 import { Router } from 'express'
 import { authMiddleware } from '../../middlewares/authMiddleware'
 import { cursanteController } from './cursante.controller'
 
 const router = Router()
-router.use(authMiddleware)
+router.use(authMiddleware, requireRoles('ADMIN'))
 
 router.post('/', cursanteController.createStandalone)
 router.post('/:id/asignar-aula', cursanteController.assignToAula)

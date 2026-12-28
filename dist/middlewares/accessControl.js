@@ -17,13 +17,12 @@ function canAccess(resource) {
                 case 'aula': {
                     const aulaIdRaw = req.params.aulaId ?? req.params.id;
                     const aulaId = Number(aulaIdRaw);
-                    if (!aulaIdRaw || Number.isNaN(aulaId)) {
+                    if (!Number.isSafeInteger(aulaId) || aulaId < 1 || aulaId > 2147483647) {
                         return next(new app_error_1.BadRequestError('aulaId invalido'));
                     }
                     const aula = await prisma_1.default.aula.findUnique({
                         where: { id: aulaId },
                         include: {
-                            admins: { select: { id: true } },
                             coordinadores: { select: { id: true } },
                             referentes: { select: { id: true, ...vinculos_1.selectVinculos } },
                             formadores: { select: { id: true } },
@@ -33,11 +32,10 @@ function canAccess(resource) {
                         return next(new app_error_1.NotFoundError('Aula no encontrada'));
                     res.locals.canReadDocuments = user.rol === 'ADMIN' ||
                         (user.rol === 'REFERENTE' && aula.referentes.some(person => person.id === user.id && (0, vinculos_1.institutosDe)(person).includes(aula.institutoId)));
-                    const pertenece = aula.admins.some((u) => u.id === user.id) ||
-                        aula.coordinadores.some((u) => u.id === user.id) ||
-                        aula.referentes.some((u) => u.id === user.id) ||
-                        aula.formadores.some((u) => u.id === user.id);
-                    if (!pertenece && user.rol !== 'ADMIN') {
+                    const pertenece = res.locals.canReadDocuments ||
+                        (user.rol === 'COORDINADOR' && aula.coordinadores.some(u => u.id === user.id)) ||
+                        (user.rol === 'FORMADOR' && aula.formadores.some(u => u.id === user.id));
+                    if (!pertenece) {
                         return next(new app_error_1.ForbiddenError('Acceso no permitido'));
                     }
                     return next();

@@ -53,12 +53,11 @@ export const cursanteRepository = {
     return prisma.cursante.update({ where: { id }, data })
   },
 
-  delete(id: number) {
-    return prisma.cursante.delete({ where: { id } })
-  },
-
-  deleteAulasByCursanteId(cursanteId: number) {
-    return prisma.cursanteAula.deleteMany({ where: { cursanteId } })
+  deleteWithEnrollments(id: number) {
+    return prisma.$transaction(async tx => {
+      await tx.cursanteAula.deleteMany({ where: { cursanteId: id } })
+      return tx.cursante.delete({ where: { id } })
+    })
   },
 
   findManyPaginated(args: {
