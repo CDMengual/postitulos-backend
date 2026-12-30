@@ -215,6 +215,7 @@ model Cohorte {
   nombre                 String?
   fechaInicio            DateTime?
   fechaFin               DateTime?
+  inscripcionPausada     Boolean @default(false)
   estado                 EstadoCohorte @default(INACTIVA)
   fechaInicioInscripcion DateTime?
   fechaFinInscripcion    DateTime?
@@ -322,7 +323,6 @@ enum Documentacion {
 }
 
 enum EstadoCohorte {
-  INSCRIPCION
   ACTIVA
   INACTIVA
   FINALIZADA

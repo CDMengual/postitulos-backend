@@ -40,9 +40,10 @@ export const publicRepository = {
 
   findCohortesEnInscripcion() {
     return prisma.cohorte.findMany({
-      where: { estado: 'INSCRIPCION' },
+      where: { estado: 'ACTIVA' },
       select: {
         id: true,
+        estado: true, inscripcionPausada: true, formularioId: true,
         nombre: true,
         anio: true,
         fechaInicioInscripcion: true,
@@ -65,7 +66,7 @@ export const publicRepository = {
 
   findCohortePublic(id: number) {
     return prisma.cohorte.findUnique({
-      where: { id },
+      where: { id, estado: 'ACTIVA' },
       select: {
         id: true,
         nombre: true,
@@ -85,7 +86,7 @@ export const publicRepository = {
       where: { id: cohorteId },
       select: {
         id: true,
-        estado: true,
+        estado: true, inscripcionPausada: true, formularioId: true,
         fechaInicioInscripcion: true,
         fechaFinInscripcion: true,
         cupos: true,

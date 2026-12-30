@@ -13,7 +13,7 @@ export type UserContext = {
 }
 
 export interface ListInscriptosParams {
-  estadoCohorte?: "INSCRIPCION" | "ACTIVA" | "INACTIVA" | "FINALIZADA" | "CANCELADA"
+  estadoCohorte?: "ACTIVA" | "INACTIVA" | "FINALIZADA" | "CANCELADA"
   cohorteId?: number
   institutoId?: import('../institutos/vinculos').FiltroInstituto
   estado?: EstadoInscripto

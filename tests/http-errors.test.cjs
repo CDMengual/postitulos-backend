@@ -70,3 +70,18 @@ for (const [errorCode, status] of [['P1001', 503], [undefined, 500]]) {
     assert.doesNotMatch(JSON.stringify([args, body]), /dato-interno/)
   })
 }
+
+test('una transacción vencida devuelve 503 sin detalles internos', async t => {
+  const post = await api(t)
+  t.mock.method(userService, 'getById', async () => {
+    throw new Prisma.PrismaClientKnownRequestError('dato-interno', {
+      code: 'P2028', clientVersion: 'test', meta: { error: 'expired transaction' },
+    })
+  })
+  const res = await post('/users/1', {})
+  assert.equal(res.status, 503)
+  const body = await res.json()
+  assert.ok(body.meta.details.requestId)
+  assert.match(body.message, /tiempo de espera/)
+  assert.doesNotMatch(JSON.stringify(body), /dato-interno|P2028/)
+})

@@ -1,3 +1,4 @@
+import { ocupacionSelect } from '../cohortes/disponibilidad'
 import prisma from '../../infrastructure/database/prisma'
 
 import { alcanceAulas } from '../aulas/alcance'
@@ -21,6 +22,9 @@ export const dashboardRepository = {
         id: true,
         anio: true,
         estado: true,
+        inscripcionPausada: true, formularioId: true,
+        fechaInicioInscripcion: true, fechaFinInscripcion: true,
+        cupos: true, cuposListaEspera: true, inscriptos: ocupacionSelect,
         postitulo: {
           select: {
             id: true,

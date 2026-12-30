@@ -30,7 +30,6 @@ export type CreateManyAulasPayload = {
 
 export type AulaEstadoFiltro =
   | 'ALL'
-  | 'INSCRIPCION'
   | 'ACTIVA'
   | 'INACTIVA'
   | 'FINALIZADA'

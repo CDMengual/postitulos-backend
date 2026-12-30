@@ -142,7 +142,7 @@ export const aulaService = {
       !estado || estado === 'ALL'
         ? estado === 'ALL'
           ? {}
-          : { estado: { in: ['INSCRIPCION', 'ACTIVA'] } }
+          : { estado: { in: ['ACTIVA'] } }
         : { estado }
     const cohorteWhere: Prisma.CohorteWhereInput = {
       ...cohorteEstadoWhere,

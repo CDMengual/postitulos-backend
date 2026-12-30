@@ -1,3 +1,4 @@
+import { calcularDisponibilidad, evaluarConvocatoria, periodo, bloqueo } from '../cohortes/disponibilidad'
 import { Prisma } from '@prisma/client'
 import { evaluarReglas } from '../formularios/editor'
 import prisma from '../../infrastructure/database/prisma'
@@ -5,56 +6,6 @@ import { publicRepository, PublicDbClient } from './public.repository'
 import { SolicitudPublica, validarRespuestas } from './respuestas'
 
 const MAX_SERIALIZATION_RETRIES = 5
-
-const getCapacidad = (value: number | null | undefined) => Math.max(value ?? 0, 0)
-
-const calcularDisponibilidad = ({
-  cupos,
-  cuposListaEspera,
-  inscriptosTotales,
-  enEspera,
-}: {
-  cupos?: number | null
-  cuposListaEspera?: number | null
-  enEspera: number
-  inscriptosTotales: number
-}) => {
-  const capacidadRegular = getCapacidad(cupos)
-  const capacidadEspera = getCapacidad(cuposListaEspera)
-  const cuposTotales = capacidadRegular + capacidadEspera
-  const inscriptosRegulares = Math.min(inscriptosTotales - enEspera, capacidadRegular)
-  const inscriptosEspera = inscriptosTotales - inscriptosRegulares
-  const cuposDisponibles = Math.max(Math.min(capacidadRegular - inscriptosRegulares, cuposTotales - inscriptosTotales), 0)
-  const cuposEsperaDisponibles = Math.max(capacidadEspera - inscriptosEspera, 0)
-  const cuposTotalesDisponibles = Math.max(cuposTotales - inscriptosTotales, 0)
-
-  return {
-    cupos: capacidadRegular,
-    cuposListaEspera: capacidadEspera,
-    cuposTotales,
-    inscriptosRegulares,
-    inscriptosEspera,
-    inscriptosTotales,
-    cuposDisponibles,
-    cuposEsperaDisponibles,
-    cuposTotalesDisponibles,
-    inscripcionHabilitada: cuposTotalesDisponibles > 0,
-  }
-}
-
-const estaEnPeriodoInscripcion = ({
-  fechaInicioInscripcion,
-  fechaFinInscripcion,
-  now,
-}: {
-  fechaInicioInscripcion: Date | null
-  fechaFinInscripcion: Date | null
-  now: Date
-}) => {
-  if (fechaInicioInscripcion && now < fechaInicioInscripcion) return false
-  if (fechaFinInscripcion && now > fechaFinInscripcion) return false
-  return true
-}
 
 const normalizeKey = (key: string) => key.trim().toLowerCase()
 const toRecord = (value: unknown): Record<string, unknown> =>
@@ -214,30 +165,16 @@ export const publicService = {
     const cohortes = await publicRepository.findCohortesEnInscripcion()
     return cohortes.map((cohorte: any) => {
       const { inscriptos, ...cohorteBase } = cohorte
-      const disponibilidad = calcularDisponibilidad({
-        cupos: cohorte.cupos,
-        cuposListaEspera: cohorte.cuposListaEspera,
-        inscriptosTotales: inscriptos.length,
-        enEspera: inscriptos.filter((item: { estado: string }) => item.estado === 'LISTA_ESPERA').length,
-      })
-      const enPeriodo = estaEnPeriodoInscripcion({
-        fechaInicioInscripcion: cohorte.fechaInicioInscripcion,
-        fechaFinInscripcion: cohorte.fechaFinInscripcion,
-        now: ahora,
-      })
-      const tieneCuposDisponibles = disponibilidad.inscripcionHabilitada
-
+      const disponibilidad = evaluarConvocatoria(cohorte, ahora)
+      const enPeriodo = !periodo(cohorte, ahora)
       return {
         ...cohorteBase,
         formulario: cohorteBase.formulario
           ? { ...cohorteBase.formulario, campos: ensureCampoTituloDocente(cohorteBase.formulario.campos) }
           : cohorteBase.formulario,
         ...disponibilidad,
-        inscripcionHabilitada: enPeriodo && tieneCuposDisponibles,
         enPeriodoInscripcion: enPeriodo,
         fueraDePeriodoInscripcion: !enPeriodo,
-        tieneCuposDisponibles,
-        sinCuposDisponibles: !tieneCuposDisponibles,
       }
     })
   },
@@ -256,17 +193,8 @@ export const publicService = {
   async validateCohorteDisponibleParaInscripcion(cohorteId: number, db: PublicDbClient = prisma) {
     const cohorte = await publicRepository.findCohorteDisponibleParaInscripcion(cohorteId, db)
     if (!cohorte) return { error: 'Cohorte no encontrada', code: 404 as const }
-    if (cohorte.estado !== 'INSCRIPCION') {
-      return { error: 'La cohorte no esta en periodo de inscripcion', code: 400 as const }
-    }
-
-    const now = new Date()
-    if (cohorte.fechaInicioInscripcion && now < cohorte.fechaInicioInscripcion) {
-      return { error: 'La inscripcion aun no esta habilitada', code: 400 as const }
-    }
-    if (cohorte.fechaFinInscripcion && now > cohorte.fechaFinInscripcion) {
-      return { error: 'La inscripcion para esta cohorte ya cerro', code: 400 as const }
-    }
+    const motivo = bloqueo(cohorte)
+    if (motivo) return { error: 'Inscripción no disponible. ' + motivo, code: 400 as const }
 
     const ocupacion = await publicRepository.countInscriptosDisponibles(cohorteId, db)
     const disponibilidad = calcularDisponibilidad({

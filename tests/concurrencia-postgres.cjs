@@ -19,7 +19,7 @@ test('PostgreSQL serializa el último cupo y distingue espera, rechazo y duplica
     campos: [{ id: 'posee_titulo_docente', type: 'boolean', required: true }],
   } })
   const { id } = await db.cohorte.create({ data: {
-    estado: 'INSCRIPCION', anio: 2026, cupos: 1, cuposListaEspera: 1,
+    estado: 'ACTIVA', anio: 2026, cupos: 1, cuposListaEspera: 1,
     postituloId: postitulo.id, formularioId: formulario.id,
   } })
   const submit = (n, cumple = true) => publicService.createInscripcionPublic({
@@ -38,7 +38,7 @@ test('PostgreSQL serializa el último cupo y distingue espera, rechazo y duplica
   assert.equal(result.inscriptosEspera, 1)
   assert.equal(result.inscripcionHabilitada, false)
   const regular = await db.cohorte.create({ data: {
-    estado: 'INSCRIPCION', anio: 2027, cupos: 1, cuposListaEspera: 0,
+    estado: 'ACTIVA', anio: 2027, cupos: 1, cuposListaEspera: 0,
     postituloId: postitulo.id, formularioId: formulario.id,
   } })
   const attempts = await Promise.all(Array.from({ length: 8 }, (_, i) =>

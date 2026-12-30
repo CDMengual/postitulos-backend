@@ -1,3 +1,4 @@
+import { evaluarConvocatoria } from '../cohortes/disponibilidad'
 import { Prisma } from '@prisma/client'
 import { BadRequestError, NotFoundError } from '../../errors/app-error'
 import { cohorteRepository } from './cohorte.repository'
@@ -18,7 +19,7 @@ const ensureInstitutosExist = async (institutoIds?: number[]) => {
 }
 
 const buildCohorteResponse = (cohorte: any) => {
-  const { aulas, cohorteInstitutos, ...cohorteBase } = cohorte
+  const { aulas, inscriptos, cohorteInstitutos, ...cohorteBase } = cohorte
   const cantidadAulas = cohorte.cantidadAulas ?? cohorte.aulas.length
   const cantidadCursantes = cohorte.aulas.reduce(
     (acc: number, aula: any) => acc + aula._count.cursantes,
@@ -27,6 +28,7 @@ const buildCohorteResponse = (cohorte: any) => {
 
   return {
     ...cohorteBase,
+    estadoInscripcion: evaluarConvocatoria(cohorte).estadoInscripcion,
     institutos: cohorteInstitutos.map((ci: any) => ci.instituto),
     cantidadAulas,
     cantidadCursantes,
@@ -39,7 +41,7 @@ export const cohorteService = {
       !estado || estado === 'ALL'
         ? estado === 'ALL'
           ? {}
-          : { estado: { in: ['INSCRIPCION', 'ACTIVA'] } }
+          : { estado: { in: ['ACTIVA'] } }
         : { estado }
 
     const cohortes = await cohorteRepository.findMany(where)
@@ -69,6 +71,7 @@ export const cohorteService = {
     }
 
     const data: any = {
+      inscripcionPausada: input.inscripcionPausada,
       anio,
       nombre: `${postitulo.codigo}-${anio}`,
       fechaInicio: input.fechaInicio,
@@ -112,7 +115,9 @@ export const cohorteService = {
     const anio = input.anio === undefined ? cohorteActual.anio : input.anio
     const postituloId = input.postituloId === undefined ? cohorteActual.postituloId : input.postituloId
 
-    const postitulo = await cohorteRepository.findPostituloById(postituloId)
+    const postitulo = postituloId === cohorteActual.postituloId
+      ? cohorteActual.postitulo
+      : await cohorteRepository.findPostituloById(postituloId)
 
     const codigo = postitulo?.codigo || 'TEMP'
     const cuposFinales = cuposNormalizados ?? cohorteActual.cupos ?? 0
@@ -120,8 +125,9 @@ export const cohorteService = {
       cuposListaEsperaNormalizados ?? cohorteActual.cuposListaEspera ?? 0
 
     const data: any = {
+      inscripcionPausada: input.inscripcionPausada,
       ...(input.anio !== undefined && { anio }),
-      nombre: `${codigo}-${anio}`,
+      ...((input.anio !== undefined || input.postituloId !== undefined) && { nombre: `${codigo}-${anio}` }),
       ...(input.cantidadAulas !== undefined && {
         cantidadAulas: input.cantidadAulas,
       }),
@@ -160,9 +166,7 @@ export const cohorteService = {
           deleteMany: {},
           ...(institutoIds.length > 0
             ? {
-                create: institutoIds.map((institutoId) => ({
-                  instituto: { connect: { id: institutoId } },
-                })),
+                createMany: { data: institutoIds.map(institutoId => ({ institutoId })) },
               }
             : {}),
         },
@@ -175,7 +179,7 @@ export const cohorteService = {
   },
 
   async updateEstado(id: number, estado: string) {
-    if (!estado) {
+    if (!['ACTIVA', 'INACTIVA', 'FINALIZADA', 'CANCELADA'].includes(estado)) {
       throw new BadRequestError('Debe enviar el nuevo estado')
     }
 

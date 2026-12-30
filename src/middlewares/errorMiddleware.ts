@@ -29,6 +29,9 @@ export const errorMiddleware: ErrorRequestHandler = (err, req, res, next) => {
     route: req.route?.path,
     code: typeof code === 'string' && /^P\d{4}$/.test(code) ? code : 'INTERNAL',
   })
+  if (code === 'P2028' && /expired transaction|timeout/i.test(String(err.meta?.error))) {
+    return sendError(res, 'La operación superó el tiempo de espera. Revisá los datos antes de volver a intentar.', 503, { requestId })
+  }
   if (code === 'P1001') {
     return sendError(res, 'No se pudo conectar a la base de datos. Volvé a intentar en unos segundos.', 503, { requestId })
   }

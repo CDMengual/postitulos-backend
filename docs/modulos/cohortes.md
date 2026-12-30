@@ -14,6 +14,7 @@ la fecha, incluida fechaInicio. Las respuestas pueden devolver null en las cuatr
 En el frontend estos controles son opcionales. Mostrá "Sin definir"
 cuando una fecha sea null, sin convertirla a una fecha de 1970.
 
-La cohorte sigue creandose INACTIVA por defecto. Cambiarla a INSCRIPCION conserva
-el comportamiento existente: si no hay fechas de apertura/cierre, no se aplica
-ese limite temporal a las inscripciones publicas.
+Las cohortes se crean INACTIVA. Solo ACTIVA se publica, incluso antes o después del período. FINALIZADA y CANCELADA quedan fuera de la oferta.
+Las fechas son inclusivas en Buenos Aires. Omitir un extremo deja ese límite abierto. Se requiere formulario y cupo regular o de espera.
+POST y PATCH aceptan inscripcionPausada (booleano, inicialmente false). La pausa impide nuevas solicitudes sin quitar la convocatoria.
+El listado devuelve estadoInscripcion. El indicador cohortesInscripcion cuenta las activas que admiten solicitudes y está incluido en cohortesActivas.

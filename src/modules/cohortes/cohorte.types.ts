@@ -1,6 +1,5 @@
 export type CohorteEstado =
   | 'ALL'
-  | 'INSCRIPCION'
   | 'ACTIVA'
   | 'INACTIVA'
   | 'FINALIZADA'
@@ -10,6 +9,7 @@ export type CreateCohorteInput = {
   anio: unknown
   fechaInicio?: unknown
   fechaFin?: unknown
+  inscripcionPausada?: boolean
   fechaInicioInscripcion?: unknown
   fechaFinInscripcion?: unknown
   postituloId: unknown
@@ -26,6 +26,7 @@ export type ParsedCreateCohorteInput = {
   anio: number
   fechaInicio: Date | null
   fechaFin: Date | null
+  inscripcionPausada?: boolean
   fechaInicioInscripcion: Date | null
   fechaFinInscripcion: Date | null
   postituloId: number
@@ -40,6 +41,7 @@ export type ParsedUpdateCohorteInput = {
   anio?: number
   fechaInicio?: Date | null
   fechaFin?: Date | null
+  inscripcionPausada?: boolean
   fechaInicioInscripcion?: Date | null
   fechaFinInscripcion?: Date | null
   postituloId?: number

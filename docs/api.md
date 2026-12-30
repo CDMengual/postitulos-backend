@@ -22,7 +22,7 @@ En `PATCH /api/cursantes/:id` enviá solo los campos modificados. Se admiten nom
 
 ## Inscripción pública con archivos
 
-1. Consultá las cohortes abiertas y obtené el detalle de la elegida con su formulario y campos.
+1. Consultá las cohortes activas en `GET /api/public/cohortes-en-inscripcion`. Mostrá `estadoInscripcion` y permití iniciar el trámite solo si `inscripcionHabilitada` es verdadero. Obtené el detalle de la elegida con su formulario y campos.
 2. Solicitá una firma por archivo en `POST /api/public/cohortes/:id/uploads/sign` con el tipo `dni` o `titulo`. Subí cada archivo al destino firmado.
 3. Al confirmar la inscripción enviá las rutas internas en `dniAdjuntoPath` y `tituloAdjuntoPath`. Conservá los datos de validación de la carga según `src/modules/public/public.schema.ts`. Evitá guardar enlaces temporales como referencias permanentes.
 
@@ -144,3 +144,5 @@ En `PATCH /api/cursantes/:id` enviá solo los campos modificados. Se admiten nom
 - `POST /api/users/:id/revocar-sesiones`
 - `PATCH /api/users/:id`
 - `DELETE /api/users/:id`
+
+El formulario público consulta `GET /api/public/distritos` sin sesión. Devuelve id, nombre y regionId. La ruta de gestión `/api/distritos` conserva la autenticación.

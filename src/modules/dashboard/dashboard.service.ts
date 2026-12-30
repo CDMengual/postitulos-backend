@@ -1,3 +1,4 @@
+import { evaluarConvocatoria } from '../cohortes/disponibilidad'
 import { dashboardRepository } from './dashboard.repository'
 
 type DashboardScope =
@@ -28,6 +29,7 @@ type DashboardPostituloRow = {
   codigo: string | null
   anio: number
   estado: string
+  inscripcionHabilitada: boolean
   aulas: number
   cursantes: number
   cursantesActivos: number
@@ -109,7 +111,7 @@ const buildResumen = (rows: DashboardPostituloRow[], estados: EstadoCursanteResu
   resumen.inscriptosTotales = rows.reduce((acc, row) => acc + row.inscriptos, 0)
 
   for (const row of rows) {
-    if (row.estado === 'INSCRIPCION') resumen.cohortesInscripcion += 1
+    if (row.inscripcionHabilitada) resumen.cohortesInscripcion += 1
     if (row.estado === 'ACTIVA') resumen.cohortesActivas += 1
     if (row.estado === 'INACTIVA') resumen.cohortesInactivas += 1
     if (row.estado === 'FINALIZADA') resumen.cohortesFinalizadas += 1
@@ -211,6 +213,7 @@ export const dashboardService = {
         codigo: cohorte.postitulo.codigo,
         anio: cohorte.anio,
         estado: cohorte.estado,
+        inscripcionHabilitada: evaluarConvocatoria(cohorte).inscripcionHabilitada,
         aulas: cohorte.aulas.length,
         cursantes,
         cursantesActivos: estados.ACTIVO,

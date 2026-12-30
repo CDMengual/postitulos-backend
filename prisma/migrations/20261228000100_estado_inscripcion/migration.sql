@@ -1,0 +1,10 @@
+BEGIN;
+ALTER TABLE "Cohorte" ADD COLUMN "inscripcionPausada" BOOLEAN NOT NULL DEFAULT false;
+UPDATE "Cohorte" SET "estado" = 'ACTIVA' WHERE "estado" = 'INSCRIPCION';
+ALTER TABLE "Cohorte" ALTER COLUMN "estado" DROP DEFAULT;
+CREATE TYPE "EstadoCohorteNuevo" AS ENUM ('ACTIVA', 'INACTIVA', 'FINALIZADA', 'CANCELADA');
+ALTER TABLE "Cohorte" ALTER COLUMN "estado" TYPE "EstadoCohorteNuevo" USING "estado"::text::"EstadoCohorteNuevo";
+DROP TYPE "EstadoCohorte";
+ALTER TYPE "EstadoCohorteNuevo" RENAME TO "EstadoCohorte";
+ALTER TABLE "Cohorte" ALTER COLUMN "estado" SET DEFAULT 'INACTIVA';
+COMMIT;

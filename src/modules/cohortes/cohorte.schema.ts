@@ -11,12 +11,17 @@ import { ParsedCreateCohorteInput, ParsedUpdateCohorteInput } from './cohorte.ty
 
 const COHORTE_ESTADOS = [
   'ALL',
-  'INSCRIPCION',
   'ACTIVA',
   'INACTIVA',
   'FINALIZADA',
   'CANCELADA',
 ] as const
+
+function pausa(value: unknown) {
+  if (value === undefined) return {}
+  if (typeof value !== 'boolean') throw new BadRequestError('Pausa inválida')
+  return { inscripcionPausada: value }
+}
 
 export const cohorteSchema = {
   parseListQuery(query: Record<string, unknown>) {
@@ -41,6 +46,7 @@ export const cohorteSchema = {
 
     return {
       anio: parseRequiredPositiveInt(body.anio, 'anio'),
+      ...pausa(body.inscripcionPausada),
       fechaInicio: parseOptionalDate(body.fechaInicio, 'fechaInicio') ?? null,
       fechaFin: parseOptionalDate(body.fechaFin, 'fechaFin') ?? null,
       fechaInicioInscripcion:
@@ -71,6 +77,7 @@ export const cohorteSchema = {
       ...(Object.prototype.hasOwnProperty.call(body, 'anio') && {
         anio: parseRequiredPositiveInt(body.anio, 'anio'),
       }),
+      ...pausa(body.inscripcionPausada),
       ...(Object.prototype.hasOwnProperty.call(body, 'fechaInicio') && {
         fechaInicio: parseOptionalDate(body.fechaInicio, 'fechaInicio') ?? null,
       }),

@@ -11,7 +11,6 @@ import { AulaEstadoFiltro } from './aula.types'
 
 const AULA_ESTADOS = [
   'ALL',
-  'INSCRIPCION',
   'ACTIVA',
   'INACTIVA',
   'FINALIZADA',

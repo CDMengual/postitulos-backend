@@ -1,3 +1,4 @@
+import { ocupacionSelect } from '../cohortes/disponibilidad'
 import { Prisma } from '@prisma/client'
 import { AppError } from '../../errors/app-error'
 import prisma from '../../infrastructure/database/prisma'
@@ -9,6 +10,8 @@ export const cohorteSelect = {
   fechaInicio: true,
   fechaFin: true,
   estado: true,
+  inscripcionPausada: true,
+  inscriptos: ocupacionSelect,
   fechaInicioInscripcion: true,
   fechaFinInscripcion: true,
   postituloId: true,
@@ -40,6 +43,7 @@ export const cohorteSelect = {
 } satisfies Prisma.CohorteSelect
 
 export const cohorteInclude = {
+  inscriptos: ocupacionSelect,
   postitulo: { select: { id: true, nombre: true, codigo: true } },
   formulario: { select: { id: true, nombre: true } },
   cohorteInstitutos: {
@@ -108,7 +112,7 @@ export const cohorteRepository = {
         }
       }
       return tx.cohorte.update({ where: { id }, data, include: cohorteInclude })
-    })
+    }, { timeout: 20000 })
   },
 
   updateEstado(id: number, estado: string) {
