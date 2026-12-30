@@ -1,10 +1,5 @@
 import { Prisma } from '@prisma/client'
 
-export type SnapshotPayload = {
-  fechaCorte?: Date
-  observaciones?: string
-}
-
 export type AuthUser = {
   id: number
   rol: string

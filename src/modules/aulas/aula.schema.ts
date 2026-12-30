@@ -21,6 +21,7 @@ export const aulaSchema = {
   parseSnapshotParams(params: Record<string, unknown>, body: Record<string, unknown>) {
     return {
       aulaId: parseRequiredPositiveInt(params.aulaId, 'aulaId'),
+      tipo: parseEnumQuery(body.tipo, 'tipo', ['INICIAL','MENSUAL','FINAL','MANUAL'] as const) ?? 'MENSUAL',
       fechaCorte: parseOptionalDate(body.fechaCorte, 'fechaCorte'),
       observaciones: parseOptionalTrimmedString(body.observaciones),
     }
@@ -29,6 +30,7 @@ export const aulaSchema = {
   parseSnapshotByCohorte(body: Record<string, unknown>) {
     return {
       cohorteId: parseRequiredPositiveInt(body.cohorteId, 'cohorteId'),
+      tipo: parseEnumQuery(body.tipo, 'tipo', ['INICIAL','MENSUAL','FINAL','MANUAL'] as const) ?? 'MENSUAL',
       fechaCorte: parseOptionalDate(body.fechaCorte, 'fechaCorte'),
       observaciones: parseOptionalTrimmedString(body.observaciones),
     }

@@ -1,3 +1,4 @@
+import { serieMensual } from '../cierres/calendario'
 import { ocupacionSelect } from '../cohortes/disponibilidad'
 import prisma from '../../infrastructure/database/prisma'
 
@@ -97,6 +98,7 @@ export const dashboardRepository = {
               aulaId: { in: args.aulaIds },
             },
       select: {
+        tipo: true, aulaId: true,
         anio: true,
         mes: true,
         fechaCorte: true,
@@ -124,6 +126,6 @@ export const dashboardRepository = {
         },
       },
       orderBy: [{ anio: 'asc' }, { mes: 'asc' }, { aulaId: 'asc' }],
-    })
+    }).then(serieMensual)
   },
 }

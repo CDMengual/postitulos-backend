@@ -145,15 +145,48 @@ model Aula {
 
   cursantes         CursanteAula[]
   snapshotsMensuales AulaSnapshotMensual[]
+  historialDesde DateTime @default(now()) @db.Timestamp(3)
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 }
 
+enum TipoCorte {
+  INICIAL
+  MENSUAL
+  FINAL
+  MANUAL
+}
+
+// Identificadores históricos sin cascadas. No almacena nombres, DNI ni archivos.
+model HistorialEstadoCursante {
+  id             BigInt @id @default(autoincrement())
+  matriculaId    Int
+  aulaId         Int
+  cursanteId     Int
+  fecha          DateTime @default(now())
+  evento         String
+  estadoAnterior EstadoCursante?
+  estado         EstadoCursante?
+  documentacion  Documentacion?
+
+  @@index([aulaId, matriculaId, fecha, id])
+  @@index([cursanteId, fecha])
+}
+
 model AulaSnapshotMensual {
+  tipo         TipoCorte @default(MENSUAL)
+  origen       String @default("LEGADO")
+  usuarioId    Int?
+  tardio       Boolean?
+  baseParcial  Boolean?
+  verificadas  Int?
+  pendientes   Int?
+  noCorresponde Int?
+  incorporaciones Int?
   id           Int      @id @default(autoincrement())
   aulaId       Int
-  aula         Aula     @relation(fields: [aulaId], references: [id], onDelete: Cascade)
+  aula         Aula     @relation(fields: [aulaId], references: [id], onDelete: Restrict)
   fechaCorte   DateTime
   anio         Int
   mes          Int
@@ -167,7 +200,7 @@ model AulaSnapshotMensual {
   createdAt    DateTime @default(now())
   updatedAt    DateTime @updatedAt
 
-  @@unique([aulaId, anio, mes])
+  @@unique([aulaId, anio, mes, tipo])
   @@index([fechaCorte])
 }
 

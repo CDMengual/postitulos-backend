@@ -1,3 +1,4 @@
+import { serieMensual } from '../cierres/calendario'
 import { Prisma } from '@prisma/client'
 import { selectVinculos } from '../institutos/vinculos'
 import prisma from '../../infrastructure/database/prisma'
@@ -5,14 +6,6 @@ import prisma from '../../infrastructure/database/prisma'
 import { alcanceAulas } from './alcance'
 
 export const aulaRepository = {
-  countCursantesByEstado(aulaId: number, estado: 'ACTIVO' | 'ADEUDA' | 'BAJA' | 'FINALIZADO') {
-    return prisma.cursanteAula.count({ where: { aulaId, estado } })
-  },
-
-  countCursantes(aulaId: number) {
-    return prisma.cursanteAula.count({ where: { aulaId } })
-  },
-
   async findManyForUser(args: {
     userId: number
     rol: string
@@ -127,60 +120,6 @@ export const aulaRepository = {
     return prisma.aula.delete({ where: { id } })
   },
 
-  deleteCursantesByAulaId(aulaId: number) {
-    return prisma.cursanteAula.deleteMany({ where: { aulaId } })
-  },
-
-  findBaseSnapshot(aulaId: number) {
-    return prisma.aulaSnapshotMensual.findFirst({
-      where: { aulaId },
-      orderBy: [{ anio: 'asc' }, { mes: 'asc' }],
-      select: { totalInicial: true },
-    })
-  },
-
-  findSnapshotAula(aulaId: number) {
-    return prisma.aula.findUnique({
-      where: { id: aulaId },
-      select: { id: true, nombre: true, codigo: true, cohorteId: true },
-    })
-  },
-
-  upsertSnapshot(
-    aulaId: number,
-    anio: number,
-    mes: number,
-    data: {
-      fechaCorte: Date
-      totalInicial: number
-      activos: number
-      adeuda: number
-      baja: number
-      finalizado: number
-      totalFoto: number
-      observaciones: string | null
-    },
-  ) {
-    return prisma.aulaSnapshotMensual.upsert({
-      where: { aulaId_anio_mes: { aulaId, anio, mes } },
-      update: data,
-      create: { aulaId, anio, mes, ...data },
-      include: {
-        aula: {
-          select: { id: true, nombre: true, codigo: true, cohorteId: true },
-        },
-      },
-    })
-  },
-
-  findAulasByCohorte(cohorteId: number) {
-    return prisma.aula.findMany({
-      where: { cohorteId },
-      select: { id: true },
-      orderBy: [{ numero: 'asc' }],
-    })
-  },
-
   findSnapshotsByAula(aulaId: number) {
     return prisma.aulaSnapshotMensual.findMany({
       where: { aulaId },
@@ -216,7 +155,7 @@ export const aulaRepository = {
           select: { id: true, nombre: true, codigo: true, numero: true },
         },
       },
-    })
+    }).then(serieMensual)
   },
 
   transaction<T>(fn: Parameters<typeof prisma.$transaction>[0]) {

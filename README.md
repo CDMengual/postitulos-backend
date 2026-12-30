@@ -2,6 +2,10 @@
 
 API Express y TypeScript. Prisma usa PostgreSQL en Supabase. La aplicación administra las cuentas y Supabase Storage guarda los adjuntos.
 
+## Para aprender cómo funciona el sistema
+
+Leé la [guía en PDF](docs/guia-de-estudio.pdf) o abrí la [versión interactiva](docs/guia-de-estudio.html) en el navegador. Incluye el recorrido de una inscripción, el mapa de tablas, un simulador de cupos y ejercicios con respuestas. Funciona sin conexión.
+
 ## Desarrollo local
 
 1. Ejecutá `npm ci` y `npm run prisma:generate`.

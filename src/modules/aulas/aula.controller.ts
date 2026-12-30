@@ -1,3 +1,4 @@
+import { cierreManual } from '../cierres/cierres.service'
 import { Request, Response } from 'express'
 import { aulaService } from './aula.service'
 import { aulaSchema } from './aula.schema'
@@ -5,36 +6,15 @@ import { sendSuccess, sendError } from '../../shared/http/response'
 
 export const aulaController = {
   async createMonthlySnapshot(req: Request, res: Response) {
-    const { aulaId, fechaCorte, observaciones } = aulaSchema.parseSnapshotParams(
-      req.params as Record<string, unknown>,
-      (req.body || {}) as Record<string, unknown>,
-    )
-
-    const snapshot = await aulaService.createMonthlySnapshot(aulaId, {
-      fechaCorte,
-      observaciones,
-    })
-
-    return sendSuccess(res, 'Snapshot mensual generado correctamente', snapshot, null, 201)
+    const input = aulaSchema.parseSnapshotParams(req.params, req.body ?? {})
+    const [snapshot] = await cierreManual(null, { ...input, usuarioId: req.user!.id })
+    return sendSuccess(res, 'Corte generado correctamente', snapshot, null, 201)
   },
 
   async createMonthlySnapshotsForCohorte(req: Request, res: Response) {
-    const { cohorteId, fechaCorte, observaciones } = aulaSchema.parseSnapshotByCohorte(
-      (req.body || {}) as Record<string, unknown>,
-    )
-
-    const snapshots = await aulaService.createMonthlySnapshotsForCohorte(cohorteId, {
-      fechaCorte,
-      observaciones,
-    })
-
-    return sendSuccess(
-      res,
-      'Snapshots mensuales generados correctamente',
-      snapshots,
-      { total: snapshots.length },
-      201,
-    )
+    const { cohorteId, ...input } = aulaSchema.parseSnapshotByCohorte(req.body ?? {})
+    const snapshots = await cierreManual(cohorteId, { ...input, usuarioId: req.user!.id })
+    return sendSuccess(res, 'Cortes generados correctamente', snapshots, { total: snapshots.length }, 201)
   },
 
   async getMonthlySnapshotsByAula(req: Request, res: Response) {

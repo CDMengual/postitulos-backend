@@ -187,7 +187,6 @@ export const cohorteService = {
   },
 
   async remove(id: number) {
-    await cohorteRepository.deleteAulasByCohorteId(id)
     return cohorteRepository.delete(id)
   },
 }

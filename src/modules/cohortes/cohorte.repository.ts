@@ -1,3 +1,4 @@
+import { capturar } from '../cierres/cierres.service'
 import { ocupacionSelect } from '../cohortes/disponibilidad'
 import { Prisma } from '@prisma/client'
 import { AppError } from '../../errors/app-error'
@@ -116,18 +117,21 @@ export const cohorteRepository = {
   },
 
   updateEstado(id: number, estado: string) {
-    return prisma.cohorte.update({
-      where: { id },
-      data: { estado: estado as any },
-      select: { id: true, nombre: true, estado: true },
-    })
-  },
-
-  deleteAulasByCohorteId(cohorteId: number) {
-    return prisma.aula.deleteMany({ where: { cohorteId } })
+    return prisma.$transaction(async tx => {
+      const cohorte = await tx.cohorte.update({
+        where: { id },
+        data: { estado: estado as any },
+        select: { id: true, nombre: true, estado: true },
+      })
+      if (estado === 'FINALIZADA') await capturar(tx, id, undefined, true)
+      return cohorte
+    }, { timeout: 60000 })
   },
 
   delete(id: number) {
-    return prisma.cohorte.delete({ where: { id } })
+    return prisma.$transaction(async tx => {
+      await tx.aula.deleteMany({ where: { cohorteId: id } })
+      return tx.cohorte.delete({ where: { id } })
+    })
   },
 }

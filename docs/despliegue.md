@@ -1,5 +1,7 @@
 # Backend en Railway
 
+En la demo, [GitHub Actions ejecuta los cierres](modulos/cierres.md) independientemente del servidor web. El cron de Railway queda como alternativa inactiva.
+
 1. Revisá `.env.example` y [Supabase](supabase.md). Configurá las variables en el servicio, con `NODE_ENV=production`, `CLIENT_URL` igual al origen del frontend y el puerto provisto por Railway. Verificá que base y bucket correspondan al mismo proyecto.
 2. Compará `npm run prisma:status` con el SQL pendiente. Confirmá destino y copia recuperable. `npm run prisma:deploy` aplica todas las pendientes. Coordiná cualquier cambio incompatible antes de recibir tráfico.
 3. Instalá dependencias, generá el cliente con `npm run prisma:generate`, compilá con `npm run build` e iniciá con `npm start`.

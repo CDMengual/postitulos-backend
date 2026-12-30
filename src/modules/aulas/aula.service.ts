@@ -12,43 +12,7 @@ import {
   AulaWithDetail,
   CreateAulaForUserPayload,
   CreateManyAulasPayload,
-  SnapshotPayload,
 } from './aula.types'
-
-const getDefaultFechaCorte = () => {
-  const now = new Date()
-  return new Date(now.getFullYear(), now.getMonth(), 0, 23, 59, 59, 999)
-}
-
-const normalizeFechaCorte = (fechaCorte?: Date) => {
-  const baseDate = fechaCorte ?? getDefaultFechaCorte()
-  return new Date(
-    baseDate.getFullYear(),
-    baseDate.getMonth() + 1,
-    0,
-    23,
-    59,
-    59,
-    999,
-  )
-}
-
-const countEstados = async (aulaId: number) => {
-  const [activos, adeuda, baja, finalizado] = await Promise.all([
-    aulaRepository.countCursantesByEstado(aulaId, 'ACTIVO'),
-    aulaRepository.countCursantesByEstado(aulaId, 'ADEUDA'),
-    aulaRepository.countCursantesByEstado(aulaId, 'BAJA'),
-    aulaRepository.countCursantesByEstado(aulaId, 'FINALIZADO'),
-  ])
-
-  return {
-    activos,
-    adeuda,
-    baja,
-    finalizado,
-    totalFoto: activos + adeuda + baja + finalizado,
-  }
-}
 
 const buildAulaPayload = ({
   numero,
@@ -269,59 +233,14 @@ export const aulaService = {
   },
 
   async update(id: number, data: any) {
+    if (!data || typeof data !== 'object' || 'snapshotsMensuales' in data || 'historialDesde' in data) {
+      throw new BadRequestError('El historial se administra desde los cierres')
+    }
     return aulaRepository.update(id, data)
   },
 
   async remove(id: number) {
-    await aulaRepository.deleteCursantesByAulaId(id)
     return aulaRepository.delete(id)
-  },
-
-  async createMonthlySnapshot(aulaId: number, payload: SnapshotPayload = {}) {
-    const aula = await aulaRepository.findSnapshotAula(aulaId)
-
-    if (!aula) throw new NotFoundError('Aula no encontrada')
-
-    const fechaCorte = normalizeFechaCorte(payload.fechaCorte)
-    const anio = fechaCorte.getFullYear()
-    const mes = fechaCorte.getMonth() + 1
-
-    const existingBaseSnapshot = await aulaRepository.findBaseSnapshot(aulaId)
-
-    const estadoActual = await countEstados(aulaId)
-    const totalInicial =
-      existingBaseSnapshot?.totalInicial ??
-      (await aulaRepository.countCursantes(aulaId))
-
-    const snapshot = await aulaRepository.upsertSnapshot(aulaId, anio, mes, {
-      fechaCorte,
-      totalInicial,
-      activos: estadoActual.activos,
-      adeuda: estadoActual.adeuda,
-      baja: estadoActual.baja,
-      finalizado: estadoActual.finalizado,
-      totalFoto: estadoActual.totalFoto,
-      observaciones: payload.observaciones?.trim() || null,
-    })
-
-    return {
-      ...snapshot,
-      aula,
-    }
-  },
-
-  async createMonthlySnapshotsForCohorte(cohorteId: number, payload: SnapshotPayload = {}) {
-    const aulas = await aulaRepository.findAulasByCohorte(cohorteId)
-
-    if (aulas.length === 0) throw new BadRequestError('La cohorte no tiene aulas')
-
-    const snapshots = []
-    for (const aula of aulas) {
-      const snapshot = await this.createMonthlySnapshot(aula.id, payload)
-      snapshots.push(snapshot)
-    }
-
-    return snapshots
   },
 
   async getMonthlySnapshotsByAula(aulaId: number) {

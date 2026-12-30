@@ -35,6 +35,8 @@ En `PATCH /api/cursantes/:id` enviá solo los campos modificados. Se admiten nom
 
 ## aulas
 
+Los dos POST de snapshots admiten los tipos y fechas de [cierres estadísticos](modulos/cierres.md). Solo ADMIN puede generar cortes.
+
 - `GET /api/aulas`
 - `GET /api/aulas/snapshots-mensuales`
 - `POST /api/aulas/snapshots-mensuales`
